@@ -1,5 +1,6 @@
 import type { CollectionStatus } from '../model/collection'
-import type { CaseFilters, CaseView, EventRow, FindingMarker, InvestigationRequest, InvestigationUpdate, Period } from '../model/investigation'
+import type { ExportOptions } from '../model/export'
+import { emptyFilters, type CaseFilters, type CaseView, type EventRow, type FindingMarker, type InvestigationRequest, type InvestigationUpdate, type Period } from '../model/investigation'
 import type { AnalysisReport, EventCategory, LogEvent } from '../model/log'
 import { buildBrowsingList } from './browsing'
 import { buildQuality } from './coverage-quality'
@@ -100,24 +101,40 @@ export function createInvestigation(events: LogEvent[], report: AnalysisReport) 
   let browsingList: ReturnType<typeof buildBrowsingList> | undefined
   let storageIndex: ReturnType<typeof buildStorage> | undefined
 
-  function query(filters: CaseFilters, sequence: number | null): CaseView {
-    currentFilters = filters
-    caseDataFilters = { ...filters, user: '', entity: filters.entity?.kind === 'user' ? undefined : filters.entity }
-    entityIndex = inventoryIndex = undefined
-    browsingList = undefined
+  function scopeFor(filters: CaseFilters) {
+    const dataFilters = { ...filters, user: '', entity: filters.entity?.kind === 'user' ? undefined : filters.entity }
     const hosts = new Set(filters.hosts.map(normalize))
     const user = normalize(filters.user)
     const ip = normalize(filters.ip)
     const tactic = normalize(filters.tactic)
-    const triage = triageCounters()
     const hostMatches = (host: string) => !hosts.size || hosts.has(host)
     const matchesCase = (item: typeof indexed[number]) => hostMatches(item.host)
       && (!ip || item.ips.some((value) => value.includes(ip)))
-      && (!caseDataFilters.entity || eventEntities(item.event).some((entity) => entity.kind === caseDataFilters.entity?.kind && entity.key === caseDataFilters.entity.key))
+      && (!dataFilters.entity || eventEntities(item.event).some((entity) => entity.kind === dataFilters.entity?.kind && entity.key === dataFilters.entity.key))
     const matchesEntities = (item: typeof indexed[number]) => matchesCase(item)
       && (!user || item.users.some((value) => value.includes(user)))
       && (filters.entity?.kind !== 'user' || eventEntities(item.event).some((entity) => entity.kind === 'user' && entity.key === filters.entity?.key))
     const matchesTactic = (item: typeof indexed[number]) => !tactic || item.tactic === tactic
+    const visible = (item: typeof indexed[number]) => matchesEntities(item) && matchesTactic(item) && intersects(item.row.time, filters.period)
+    return { dataFilters, hosts, user, ip, tactic, hostMatches, matchesCase, matchesEntities, matchesTactic, visible }
+  }
+
+  function hasGap(finding: AnalysisReport['findings'][number], start: number | null, end: number | null,
+    period: Period | null, matches: (item: typeof indexed[number]) => boolean) {
+    return finding.ruleId === 'time-gap' && start !== null && end !== null && period
+      && end >= period[0] && start <= period[1] && finding.eventIds.every((id) => {
+        const entry = byId.get(id)
+        return entry && matches(entry)
+      })
+  }
+
+  function query(filters: CaseFilters, sequence: number | null): CaseView {
+    currentFilters = filters
+    entityIndex = inventoryIndex = undefined
+    browsingList = undefined
+    const { dataFilters, hosts, user, ip, tactic, hostMatches, matchesCase, matchesEntities, matchesTactic } = scopeFor(filters)
+    caseDataFilters = dataFilters
+    const triage = triageCounters()
     const chosen = indexed.filter((item) => {
       if (!matchesEntities(item) || !intersects(item.row.time, filters.period)) return false
       triage.recordTactic(item.tactic)
@@ -145,15 +162,11 @@ export function createInvestigation(events: LogEvent[], report: AnalysisReport) 
       const start = finding.start ? Date.parse(finding.start) : null
       const end = finding.end ? Date.parse(finding.end) : start
       const visibleEvent = finding.eventIds.find((id) => chosenIds.has(id))
-      const visibleGap = finding.ruleId === 'time-gap' && start !== null && end !== null && activeRange
-        && end >= activeRange[0] && start <= activeRange[1] && finding.eventIds.every((id) => {
-          const entry = byId.get(id)
-          return entry && matchesEntities(entry) && matchesTactic(entry)
-        })
+      const visibleGap = hasGap(finding, start, end, activeRange, (entry) => matchesEntities(entry) && matchesTactic(entry))
       if (!visibleEvent && !visibleGap) continue
       findingIndexes.push(index)
       triage.recordFinding(index, finding)
-      if (visibleGap && gaps.length < 216) gaps.push([start, end])
+      if (visibleGap && start !== null && end !== null && gaps.length < 216) gaps.push([start, end])
       if (start === null || !activeRange || markers.length >= maxMarkers) continue
       const row = visibleEvent ? byId.get(visibleEvent)?.row : undefined
       const time = Math.max(activeRange[0], Math.min(activeRange[1], row?.time ?? start))
@@ -305,5 +318,39 @@ export function createInvestigation(events: LogEvent[], report: AnalysisReport) 
     }
     return { kind, token, viewId: request.viewId, offset, rows: active ? visibleRows.slice(offset, end) : [] }
   }
-  return { info, respond }
+  function exportScope(options: ExportOptions) {
+    const base = options.scope === 'current' ? options.filters : emptyFilters
+    const requestedHosts = new Set(options.hosts.map(normalize))
+    const hosts = base.hosts.length ? base.hosts : info.hosts
+    const chosenHosts = requestedHosts.size ? hosts.filter((host) => requestedHosts.has(normalize(host))) : base.hosts
+    const filters = { ...base, hosts: chosenHosts }
+    const scope = scopeFor(filters)
+    const empty = requestedHosts.size > 0 && chosenHosts.length === 0
+    const unrestricted = !empty && !filters.period && !filters.hosts.length && !scope.user && !scope.ip && !scope.tactic && !filters.entity
+    const period = filters.period ?? info.period
+    const visible = (item: typeof indexed[number]) => !empty && scope.visible(item)
+    const event = (id: string) => {
+      const item = byId.get(id)
+      return item && visible(item) ? item : undefined
+    }
+    return {
+      filters, period, records: indexed, visible, event, coverage: report.coverage, findings: report.findings,
+      includesFinding: (finding: AnalysisReport['findings'][number]) => unrestricted || (!empty && (
+        finding.eventIds.some(event) || !!hasGap(finding, finding.start ? Date.parse(finding.start) : null,
+          finding.end ? Date.parse(finding.end) : null, period, (item) => scope.matchesEntities(item) && scope.matchesTactic(item))
+      )),
+      sources: empty ? [] : sources.filter((source) => scope.hostMatches(normalize(source.host))),
+      inventory() {
+        const snapshots = report.collection?.snapshots
+        if (empty || !snapshots?.length) return []
+        function* selected() {
+          for (const item of indexed) if (scope.matchesCase(item) && scope.matchesTactic(item)
+            && intersects(item.row.time, filters.period)) yield item
+        }
+        return buildInventory(snapshots, indexed, selected(), scope.dataFilters, info.period).exportEntries()
+      },
+    }
+  }
+
+  return { info, respond, exportScope }
 }

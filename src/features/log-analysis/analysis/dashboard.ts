@@ -6,6 +6,8 @@ const day = 24 * hour
 const maxBuckets = 96
 const bucketWidths = [minute, 5 * minute, 15 * minute, 30 * minute, hour, 3 * hour, 6 * hour, 12 * hour, day, 7 * day, 30 * day]
 
+export const timelineBucket = (time: number, width: number, origin = 0) => Math.floor((time - origin) / width)
+
 export function createTimeline(events: LogEvent[], findings: Finding[], start: string | null, end: string | null): LogTimeline {
   if (!start || !end) {
     return { widthMs: minute, buckets: [], undatedEvents: events.length, undatedFindings: findings.length }
@@ -15,8 +17,8 @@ export function createTimeline(events: LogEvent[], findings: Finding[], start: s
   const lastTime = Date.parse(end)
   const minimumWidth = (lastTime - firstTime) / (maxBuckets - 1)
   const widthMs = bucketWidths.find((width) => width >= minimumWidth) ?? Math.ceil(minimumWidth / day) * day
-  const firstBucket = Math.floor(firstTime / widthMs)
-  const bucketCount = Math.floor(lastTime / widthMs) - firstBucket + 1
+  const firstBucket = timelineBucket(firstTime, widthMs)
+  const bucketCount = timelineBucket(lastTime, widthMs) - firstBucket + 1
   const buckets = Array.from({ length: bucketCount }, (_, index) => ({
     start: (firstBucket + index) * widthMs, events: 0, findings: 0,
   }))
@@ -25,11 +27,11 @@ export function createTimeline(events: LogEvent[], findings: Finding[], start: s
 
   for (const event of events) {
     if (!event.timestamp) undatedEvents++
-    else buckets[Math.floor(Date.parse(event.timestamp) / widthMs) - firstBucket].events++
+    else buckets[timelineBucket(Date.parse(event.timestamp), widthMs) - firstBucket].events++
   }
   for (const finding of findings) {
     if (!finding.start) undatedFindings++
-    else buckets[Math.floor(Date.parse(finding.start) / widthMs) - firstBucket].findings++
+    else buckets[timelineBucket(Date.parse(finding.start), widthMs) - firstBucket].findings++
   }
 
   return { widthMs, buckets, undatedEvents, undatedFindings }

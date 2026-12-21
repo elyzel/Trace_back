@@ -64,7 +64,7 @@ function lastBefore(records: EntityRecord[] | undefined, time: number) {
   return records[first - 1]
 }
 
-export function buildInventory(items: SnapshotItem[], records: EntityRecord[], selected: EntityRecord[], filters: CaseFilters, casePeriod: Period | null) {
+export function buildInventory(items: SnapshotItem[], records: EntityRecord[], selected: Iterable<EntityRecord>, filters: CaseFilters, casePeriod: Period | null) {
   const changes = new Map<string, EntityRecord[]>()
   const auth = new Map<string, EntityRecord[]>()
   const perPid = new Map<string, EntityRecord[]>()
@@ -142,10 +142,12 @@ export function buildInventory(items: SnapshotItem[], records: EntityRecord[], s
     const dates = [item.collectedAt, item.createdAt, item.updatedAt].map(timeOf)
     const created = dates[1]
     const updated = dates[2]
-    const isTcp = kind === 'tcp' && (/\btcp[46]?\b/i.test(item.kind) || /^tcp[46]?$/i.test(field(fields, 'protocol', 'proto')))
-      && !/^udp[46]?$/i.test(field(fields, 'protocol', 'proto'))
+    const protocol = field(fields, 'protocol', 'proto')
+    const isUdp = /^udp[46]?$/i.test(protocol) || /^udp[46]?\s/i.test(field(fields, 'value'))
+    const isTcp = kind === 'tcp' && (/\btcp[46]?\b/i.test(item.kind) || /^tcp[46]?$/i.test(protocol)) && !isUdp
     // These snapshots describe the acquired host, even when captured after the selected event window.
-    const currentInventory = ['software', 'os', 'storage', 'user', 'group', 'tcp', 'network', 'formatting'].includes(kind)
+    const currentInventory = (kind === 'tcp' && !isUdp)
+      || ['software', 'os', 'storage', 'user', 'group', 'network', 'formatting'].includes(kind)
     const filterDates = kind === 'storageHistory' && item.observedAt ? [timeOf(item.observedAt)] : dates
     if (!currentInventory && filters.period && !filterDates.some((date) => within(date, filters.period!))
       && !change && !(isTcp && remote)) continue
@@ -193,6 +195,9 @@ export function buildInventory(items: SnapshotItem[], records: EntityRecord[], s
       - (timeOf(a.item.observedAt ?? a.item.updatedAt ?? a.item.createdAt ?? (a.kind === 'storageHistory' ? null : a.item.collectedAt)) || 0),
   }
   return {
+    exportEntries() {
+      return inventory.sort((a, b) => comparators.signals(a, b) || a.name.localeCompare(b.name, 'pt-BR'))
+    },
     list(type: InventoryKind | '', search: string, sort: InventorySort, offset: number, end: number) {
       const term = lookupKey(search)
       const result = inventory.filter((entry) => (!type || entry.kind === type) && (!term || entry.search.includes(term)))

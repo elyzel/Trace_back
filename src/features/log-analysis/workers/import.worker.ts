@@ -5,7 +5,9 @@ import { createInvestigation, observedSources } from '../analysis/investigate'
 import { correlateDomainCredentialReuse } from '../analysis/domain-credential-reuse'
 import { completeInvestigationReport } from '../analysis/investigation-report'
 import { inspectTime, updateCollectionTimes } from '../analysis/temporal-import'
+import { assertEstimatedSize, estimateNote, generateNote } from '../export/generate'
 import type { CaseCollection } from '../model/collection'
+import type { ExportCommand, ExportUpdate } from '../model/export'
 import type { ImportedFile, ImportRequest, TimeCommand } from '../model/import'
 import type { InvestigationRequest } from '../model/investigation'
 import { defaultTimeConfiguration, validTimeConfiguration, type TimeConfiguration } from '../model/temporal'
@@ -14,7 +16,9 @@ import { loadFile } from './check-file'
 
 const worker = self as DedicatedWorkerGlobalScope
 let session: ReturnType<typeof createInvestigation> | undefined
-let loaded: { file: ImportedFile; batch: EventBatch; collection?: CaseCollection; time: ReturnType<typeof inspectTime> } | undefined
+let loaded: { file: ImportedFile; files: string[]; batch: EventBatch; collection?: CaseCollection; time: ReturnType<typeof inspectTime> } | undefined
+let exportJob: { token: number; controller: AbortController } | undefined
+let uninterpreted = 0
 let loading = false
 
 async function hashBytes(bytes: BufferSource) {
@@ -57,6 +61,8 @@ function finish(configuration: TimeConfiguration) {
   }
   worker.postMessage({ type: 'progress', percent: 94 })
   const analyzed = summarizeEvents(batch)
+  exportJob?.controller.abort()
+  uninterpreted = analyzed.uninterpretedCount
   const currentCollection = converted ? updateCollectionTimes(collection, batch.events) : collection
   const effectiveCollection = correlateDomainCredentialReuse(currentCollection)
   const report = completeInvestigationReport(batch.events, effectiveCollection ? { ...analyzed, collection: effectiveCollection } : analyzed)
@@ -139,7 +145,7 @@ async function importLogs(request: ImportRequest) {
     const key = await fingerprint(files, request.mode)
     const time = inspectTime(combined, files.length, key)
     loaded = { file: files.length === 1 ? file : { ...file, name: files.length + ' arquivos importados', size: total },
-      batch: combined, collection: files.length === 1 ? singleCollection : collection, time }
+      files: files.map(({ name }) => name), batch: combined, collection: files.length === 1 ? singleCollection : collection, time }
     if (time.profile.local) worker.postMessage({ type: 'temporal-required', profile: time.profile })
     else finish(defaultTimeConfiguration)
   } catch {
@@ -149,8 +155,45 @@ async function importLogs(request: ImportRequest) {
   }
 }
 
-worker.addEventListener('message', ({ data }: MessageEvent<ImportRequest | TimeCommand | InvestigationRequest>) => {
-  if ('kind' in data) {
+async function handleExport(data: ExportCommand) {
+  const { token } = data
+  if (data.export === 'cancel') {
+    if (exportJob?.token === token) exportJob.controller.abort()
+    return
+  }
+  const publish = (message: ExportUpdate) => worker.postMessage(message)
+  if (!session || !loaded) {
+    publish({ export: 'error', token, message: 'A análise do caso ainda está pendente.' })
+    return
+  }
+  exportJob?.controller.abort()
+  const controller = new AbortController()
+  exportJob = { token, controller }
+  const { signal } = controller
+  try {
+    const scope = session.exportScope(data.options)
+    if (data.export === 'estimate') {
+      const stats = await estimateNote(scope, data, signal)
+      if (data.options.level === 'complete') assertEstimatedSize(stats.bytes)
+      publish({ export: 'estimate', token, stats })
+    } else {
+      const result = await generateNote(scope, data, {
+        files: loaded.files, fingerprint: loaded.time.profile.key, uninterpreted, generatedAt: new Date().toISOString(),
+      }, signal, (stage, percent) => publish({ export: 'progress', token, stage, percent }))
+      publish({ export: 'result', token, ...result })
+    }
+  } catch (error) {
+    if (!signal.aborted) publish({ export: 'error', token, message: error instanceof Error && /^O (ZIP|tamanho)|^A nota/.test(error.message)
+      ? error.message : 'Não foi possível gerar a nota neste navegador. Tente um escopo menor.' })
+  } finally {
+    if (exportJob?.controller === controller) exportJob = undefined
+  }
+}
+
+worker.addEventListener('message', ({ data }: MessageEvent<ImportRequest | TimeCommand | InvestigationRequest | ExportCommand>) => {
+  if ('export' in data) {
+    void handleExport(data)
+  } else if ('kind' in data) {
     try {
       const result = session?.respond(data)
       worker.postMessage(result ?? { kind: 'failure', token: data.token, message: 'A análise do caso ainda está pendente.' })
