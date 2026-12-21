@@ -157,6 +157,28 @@ export function InventoryTab({ request, viewId, zone, onEvent }: EvidenceProps) 
                 {typeof item.fields.Volume === 'string' && ' · ' + item.fields.Volume}
                 {typeof item.fields.BuildNumber === 'string' && ' · build ' + item.fields.BuildNumber}
               </p>}
+              {kind === 'os' && item.kind === 'sistema' && typeof item.fields.InstallDateUtc === 'string'
+                && Number.isFinite(Date.parse(item.fields.InstallDateUtc)) && <p className="mt-1 text-xs text-slate-300">
+                  Instalação reportada pelo sistema · {formatTime(item.fields.InstallDateUtc, zone)}
+                </p>}
+              {kind === 'formatting' && <div className="mt-1 space-y-0.5 text-xs font-normal text-slate-200">
+                <strong>{item.fields.Status === 'Confirmado' ? 'Formatação confirmada na fonte' : 'Inconclusivo'}</strong>
+                <p>Disco · {typeof item.fields.Disk === 'string' ? item.fields.Disk : 'Inconclusivo'}</p>
+                {typeof item.fields.Target === 'string' && <p>Alvo · {item.fields.Target}</p>}
+                <p>Conta · {typeof item.fields.User === 'string' ? item.fields.User : 'Inconclusivo'}</p>
+                {typeof item.fields.UserSource === 'string' && <p>{item.fields.UserSource}</p>}
+                {typeof item.fields.ObservedUtc === 'string' && Number.isFinite(Date.parse(item.fields.ObservedUtc))
+                  ? <p>Hora do evento · {formatTime(item.fields.ObservedUtc, zone)}</p>
+                  : typeof item.fields.ReportedTime === 'string'
+                    ? <p>Hora registrada na fonte · {item.fields.ReportedTime} · fuso não informado</p>
+                    : <p>Hora da formatação · Inconclusivo</p>}
+                {typeof item.fields.CommandStartTime === 'string' && <p>Início de comando na transcrição · {item.fields.CommandStartTime}</p>}
+                {typeof item.fields.Source === 'string' && <p>Fonte · {item.fields.Source}
+                  {typeof item.fields.RecordId === 'string' && ' · RecordId ' + item.fields.RecordId}
+                  {typeof item.fields.SourceLine === 'number' && ' · linha ' + item.fields.SourceLine}
+                </p>}
+                {typeof item.fields.Detail === 'string' && <p>{item.fields.Detail}</p>}
+              </div>}
               {(kind === 'storage' || kind === 'storageHistory') && <p className="mt-1 text-xs font-normal text-slate-300">
                 {[item.fields.BusType, item.fields.DriveType, item.fields.FileSystem ?? item.fields.DriveFormat,
                   item.fields.IsRemovable === true ? 'Removível' : undefined,

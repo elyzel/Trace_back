@@ -1,11 +1,12 @@
 import { ArrowUpRight, Network, Server, UsersRound } from 'lucide-react'
-import { useMemo, useState } from 'react'
+import { useMemo, useState, type ReactNode } from 'react'
 import type { CollectionStatus } from '../model/collection'
 import type { EntityRef } from '../model/case-evidence'
 import type { CaseView } from '../model/investigation'
 import type { AnalysisReport, EventOutcome } from '../model/log'
 import { tacticLabel, type EntityRanking, type HeatCell, type HeatState, type InventoryRankings, type TriageSummary } from '../model/triage'
 import { aggregateZone, formatTime, numbers, severity } from './report-format'
+import { ReportSectionHeader } from './ReportPanels'
 import { useWorkerQuery, type QueryWorker } from './investigation-client'
 
 const percents = new Intl.NumberFormat('pt-BR', { style: 'percent', maximumFractionDigits: 1 })
@@ -69,17 +70,21 @@ function TacticStrip({ tactics, selected, onSelect }: {
   tactics: TriageSummary['tactics']; selected?: string; onSelect: (tactic?: string) => void
 }) {
   return (
-    <section className="import-card rounded-xl p-3 sm:p-4" aria-labelledby="tactic-title">
-      <h2 id="tactic-title" className="font-semibold text-white">Táticas MITRE ATT&CK</h2>
-      {tactics.length ? <div className="mt-2 flex flex-wrap gap-2">
+    <section className="import-card min-w-0 rounded-2xl p-4" aria-labelledby="tactic-title">
+      <ReportSectionHeader id="tactic-title" title="Táticas MITRE ATT&CK"
+        count={{ value: tactics.length, singular: 'tática', plural: 'táticas' }} />
+      {tactics.length ? <ul className="mt-2 divide-y divide-slate-700/80">
         {tactics.map(({ key, count }) => (
-          <button key={key} type="button" aria-pressed={selected === key} onClick={() => onSelect(selected === key ? undefined : key)}
-            className={`flex min-h-8 items-center gap-2 rounded-full border px-3 text-sm ${selected === key
-              ? 'border-teal-300 bg-teal-900 text-teal-50' : 'border-slate-600 bg-slate-950 text-slate-100 hover:border-teal-300'}`}>
-            {tacticLabel(key)} <span className="font-semibold tabular-nums text-teal-200">{numbers.format(count)}</span>
-          </button>
+          <li key={key}>
+            <button key={key} type="button" aria-pressed={selected === key} onClick={() => onSelect(selected === key ? undefined : key)}
+              className={`flex min-h-10 w-full items-center justify-between gap-3 rounded-lg px-2 py-2 text-left text-sm transition-colors ${selected === key
+                ? 'bg-[#163038] text-[#8cebdc]' : 'text-slate-100 hover:bg-slate-800/60'}`}>
+              <span className="min-w-0 truncate">{tacticLabel(key)}</span>
+              <span className="shrink-0 font-semibold tabular-nums text-teal-200">{numbers.format(count)}</span>
+            </button>
+          </li>
         ))}
-      </div> : <p className="mt-1 text-sm text-slate-300">Nenhum evento do recorte recebeu uma tática do catálogo.</p>}
+      </ul> : <p className="mt-2 text-sm text-slate-300">Nenhum evento do recorte recebeu uma tática do catálogo.</p>}
     </section>
   )
 }
@@ -122,7 +127,8 @@ function SourceHeatmap({ view, viewId, sources, request, zone }: {
   }), [zone])
   return (
     <section className="import-card min-w-0 rounded-2xl p-4" aria-labelledby="heatmap-title">
-      <h2 id="heatmap-title" className="text-lg font-semibold text-white">Mapa de calor por fonte</h2>
+      <ReportSectionHeader id="heatmap-title" title="Mapa de calor por fonte"
+        count={{ value: total, singular: 'fonte', plural: 'fontes' }} />
       {!columns || !total ? <p className="mt-2 text-sm text-slate-300">
         {total ? 'As fontes deste caso não têm horário UTC disponível para o mapa.' : 'Nenhuma fonte disponível para os hosts selecionados.'}
       </p> : <>
@@ -186,7 +192,8 @@ function FirstFindings({ view, report, zone, onSequence }: {
 }) {
   return (
     <section className="import-card min-w-0 rounded-2xl p-4" aria-labelledby="first-findings">
-      <h2 id="first-findings" className="text-lg font-semibold text-white">Primeiros achados</h2>
+      <ReportSectionHeader id="first-findings" title="Primeiros achados"
+        count={{ value: view.triage.priorities.length, singular: 'indício em destaque', plural: 'indícios em destaque' }} />
       {view.triage.priorities.length ? <ol className="mt-1 divide-y divide-slate-700">
         {view.triage.priorities.map((index) => {
           const item = report.findings[index]
@@ -277,18 +284,19 @@ export function TriageRankings({ triage, inventory, onEntity }: {
   )
 }
 
-export function TriageOverview({ view, viewId, report, sources, zone, request, tactic, onTactic, onSequence, onCoverage, onEntity }: {
+export function TriageOverview({ view, viewId, report, sources, zone, request, tactic, onTactic, onSequence, onCoverage, onEntity, chart }: {
   view: CaseView; viewId: number; report: AnalysisReport; sources: CollectionStatus[]; zone: string; request: QueryWorker;
   tactic?: string; onTactic: (value?: string) => void; onSequence: (index: number) => void; onCoverage: () => void
-  onEntity: (entity: EntityRef) => void
+  onEntity: (entity: EntityRef) => void; chart?: ReactNode
 }) {
   return <>
     <Kpis view={view} onCoverage={onCoverage} />
-    <TacticStrip tactics={view.triage.tactics} selected={tactic} onSelect={onTactic} />
-    <div className="grid min-w-0 items-start gap-3 lg:grid-cols-[minmax(0,2.2fr)_minmax(0,1fr)]">
-      <SourceHeatmap view={view} viewId={viewId} sources={sources} request={request} zone={zone} />
+    {chart}
+    <div className="grid min-w-0 items-start gap-3 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
       <FirstFindings view={view} report={report} zone={zone} onSequence={onSequence} />
+      <TacticStrip tactics={view.triage.tactics} selected={tactic} onSelect={onTactic} />
     </div>
+    <SourceHeatmap view={view} viewId={viewId} sources={sources} request={request} zone={zone} />
     <TriageRankings triage={view.triage} inventory={view.inventoryRankings} onEntity={onEntity} />
   </>
 }

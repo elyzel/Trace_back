@@ -45,7 +45,7 @@ export const inventoryKinds = {
   process: 'Processos', service: 'Serviços', task: 'Tarefas agendadas', registry: 'Registro',
   tcp: 'Conexões de rede', network: 'Interfaces de rede', user: 'Usuários locais', group: 'Grupos locais', wmi: 'WMI', cron: 'Crontab',
   timer: 'Timers', unit: 'Unidades systemd', software: 'Softwares instalados',
-  os: 'Sistemas operacionais', storage: 'Unidades presentes', storageHistory: 'Histórico de armazenamento', other: 'Outros snapshots',
+  os: 'Sistemas operacionais', storage: 'Unidades presentes', storageHistory: 'Histórico de armazenamento', formatting: 'Evidências de formatação', other: 'Outros snapshots',
 }
 export type InventoryKind = keyof typeof inventoryKinds
 export type InventorySort = 'signals' | 'kind' | 'host' | 'time'

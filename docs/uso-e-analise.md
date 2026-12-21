@@ -11,7 +11,7 @@ O seletor aceita uma seleção múltipla no mesmo modo de importação. A seleç
 ### Configurar o fuso dos logs
 
 1. Se houver eventos com data e hora completas e sem fuso, o Traceback abre **Configurar horários da importação** antes do relatório. Escolha um fuso de origem para todo o conjunto ou selecione **Configurar fontes individualmente** para indicar o fuso de cada grupo de arquivo, canal e host. A pesquisa aceita cidade, país, identificador IANA ou offset no horário da amostra daquela fonte.
-2. Escolha o **Formato de exibição**. UTC é o padrão. **Mesmo fuso horário da origem** identifica o fuso de cada evento nas listas e nos detalhes. Gráficos, intervalos e filtros agregados continuam em UTC nesse modo.
+2. Escolha o **Formato de exibição**. Brasília é o padrão de exibição. A interpretação dos horários de origem e a ordenação cronológica são independentes. **Mesmo fuso horário da origem** identifica o fuso de cada evento nas listas e nos detalhes. Gráficos, intervalos e filtros agregados continuam em UTC nesse modo.
 3. Em **Confirmar configuração temporal**, confira a conversão e as mudanças de data. Em caso de horário ambíguo, escolha a primeira ocorrência, a segunda ou mantenha o registro fora das análises temporais. Para horários inexistentes, confirme a exclusão temporal ou volte para verificar o fuso de origem. O registro bruto permanece disponível.
 4. Use **Aplicar e iniciar análise** para liberar o relatório. Use **Cancelar importação** e confirme para descartar o processo atual e voltar ao caso anterior, se houver.
 

@@ -2,7 +2,7 @@ import { FileText, Upload } from 'lucide-react'
 import { useState } from 'react'
 import type { ImportedFile } from '../model/import'
 import type { AnalysisReport } from '../model/log'
-import { displayTimeZone, type TimeDisplay } from '../model/temporal'
+import { defaultDisplayZone, displayTimeZone, type TimeDisplay } from '../model/temporal'
 import { CaseTimeSummary } from './CaseTimeSummary'
 import { DashboardOverview } from './DashboardOverview'
 import { CollectionOverview } from './CollectionOverview'
@@ -43,7 +43,7 @@ export function ReportHeader({ file, onImportAnother, showFile = true }: Pick<Re
   )
 }
 
-export function AnalysisSummary({ report, timeZone, onTimeZone, temporal, displayZone = 'UTC', compact = false }:
+export function AnalysisSummary({ report, timeZone, onTimeZone, temporal, displayZone = defaultDisplayZone, compact = false }:
   Pick<ReportProps, 'report' | 'timeZone' | 'onTimeZone' | 'temporal'> & { displayZone?: string; compact?: boolean }) {
   const [selectedTimeZone, setSelectedTimeZone] = useState(timeZone ?? '')
   const counts = { critical: 0, high: 0, medium: 0, low: 0 }
@@ -135,7 +135,7 @@ export function RulesOverview({ coverage }: Pick<AnalysisReport, 'coverage'>) {
 
 export function AnalysisResults(props: ReportProps) {
   const { file, report } = props
-  const zone = props.temporal ? displayTimeZone(props.temporal.configuration.display) : 'UTC'
+  const zone = props.temporal ? displayTimeZone(props.temporal.configuration.display) : defaultDisplayZone
   return (
     <div className="mx-auto w-full max-w-5xl space-y-5">
       <ReportHeader {...props} />

@@ -34,3 +34,28 @@ export function formatPeriod(start: string | number | null, end: string | number
   if (start === null) return 'Horário indisponível'
   return end === null || start === end ? formatTime(start, zone) : `${formatTime(start, zone)} – ${formatTime(end, zone)}`
 }
+
+function parseReference(value?: string | number | null) {
+  if (value === null || value === undefined) return null
+  const ms = typeof value === 'number' ? value : Date.parse(value)
+  return Number.isFinite(ms) ? ms : null
+}
+
+export function formatZoneOffset(zone: string, reference: number) {
+  const part = new Intl.DateTimeFormat('en-US', { timeZone: zone, timeZoneName: 'shortOffset' })
+    .formatToParts(new Date(reference))
+    .find(({ type }) => type === 'timeZoneName')?.value ?? 'GMT'
+  if (part === 'GMT' || part === 'UTC') return 'UTC+0'
+  return part.replace('GMT', 'UTC').replace('-', '−')
+}
+
+export function formatDisplayZoneBadge(zone: string, city: string, start?: string | number | null, end?: string | number | null) {
+  if (zone === 'UTC') return 'UTC'
+  if (zone === 'source') return 'Fuso da origem'
+  const first = parseReference(start) ?? parseReference(end) ?? Date.now()
+  const last = parseReference(end)
+  const firstOffset = formatZoneOffset(zone, first)
+  const lastOffset = last !== null ? formatZoneOffset(zone, last) : firstOffset
+  const offset = firstOffset === lastOffset ? firstOffset : `${firstOffset} / ${lastOffset}`
+  return `${city} (${offset})`
+}

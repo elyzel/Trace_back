@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Traceback | Prévia da Visão geral</title>
+<style>
+:root{color-scheme:dark;--bg:#0b111c;--card:#121c2b;--field:#0d1728;--line:#304054;--text:#f2f6fc;--mut:#9fb0c6;--acc:#8cebdc;--warn:#f5b95f;--high:#ff8d8d}
+*{box-sizing:border-box}
+body{margin:0;background:radial-gradient(circle at 0 0,#143940,transparent 40%),radial-gradient(circle at 100% 0,#1b2144,transparent 45%),var(--bg);background-attachment:fixed;color:var(--text);font:14px/1.45 "Segoe UI",system-ui,sans-serif;font-variant-numeric:tabular-nums}
+nav{position:fixed;inset:0 auto 0 0;width:96px;background:#0f1726;border-right:1px solid var(--line);display:flex;flex-direction:column;gap:4px;padding:12px 6px;z-index:3}
+nav span{padding:11px 2px;text-align:center;font-size:12px;color:var(--mut);border-radius:10px}
+nav span.on{background:#163038;color:var(--acc)}
+main{margin-left:96px;padding:0 24px 40px;max-width:1700px}
+header{position:sticky;top:0;z-index:2;display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:12px 0;background:#0b111cee}
+header b{margin-right:auto}
+input,button,summary{font:inherit;color:var(--text);background:var(--field);border:1px solid #435772;border-radius:10px;padding:9px 12px;min-height:44px}
+button,summary{cursor:pointer}
+details{position:relative}
+details div{position:absolute;right:0;top:50px;width:260px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px}
+.kpis,.grid{display:grid;gap:16px;margin-bottom:16px}
+.kpis{grid-template-columns:repeat(4,1fr)}
+.grid{grid-template-columns:2fr 1fr}
+section{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;min-width:0}
+h2{font-size:16px;margin:0 0 8px}
+.kpis strong{display:block;font-size:28px}
+small,.mut{color:var(--mut)}
+.bar{display:flex;gap:8px;justify-content:space-between;align-items:center;flex-wrap:wrap}
+svg{width:100%;display:block}
+svg text{fill:var(--mut);font-size:11px}
+.hit{fill:transparent;cursor:pointer}
+.hit:hover{fill:#8cebdc18}
+.row{display:flex;justify-content:space-between;gap:12px;padding:10px 0;border-top:1px solid var(--line)}
+.hi{color:var(--high)}.md{color:var(--warn)}
+.heat{display:grid;grid-template-columns:110px repeat(12,1fr);gap:3px;text-align:center;font-size:12px}
+.heat i{font-style:normal;padding:6px 0;border-radius:4px}
+.three{grid-template-columns:repeat(3,1fr)}
+@media(max-width:900px){.kpis{grid-template-columns:1fr 1fr}.grid,.three{grid-template-columns:1fr}.scroll{overflow-x:auto}.heat{min-width:560px}}
+@media(max-width:767px){nav{inset:auto 0 0 0;width:auto;flex-direction:row;overflow-x:auto;padding:4px 4px calc(4px + env(safe-area-inset-bottom))}nav span{white-space:nowrap;padding:12px}main{margin:0;padding:0 12px 90px}header{position:static}}
+</style>
+</head>
+<body>
+<nav><span class="on">Visão geral</span><span>Linha do tempo</span><span>Navegação</span><span>Entidades</span><span>Achados 13</span><span>Inventário</span><span>Armazena&shy;mento</span><span>Cobertura</span></nav>
+<main>
+<header>
+<b>Caso de teste <small>(dados ilustrativos)</small></b>
+<button>Todos os hosts</button><input placeholder="Usuário ou SID" aria-label="Usuário ou SID"><input placeholder="Endereço IP" aria-label="Endereço IP">
+<button id="range">12:54 – 13:54</button>
+<details><summary>UTC ⚙</summary><div>Exibição em UTC<p class="mut">Histórico da configuração temporal</p><button>Reconfigurar interpretação</button></div></details>
+</header>
+<div class="kpis">
+<section><small>Eventos no recorte</small><strong id="total"></strong></section>
+<section><small>Indícios</small><strong>13</strong><span class="hi">4 altos</span> <span class="md">9 médios</span></section>
+<section><small>Hosts</small><strong>1</strong><small>CTIC-053573NB</small></section>
+<section><small>Cobertura da coleta</small><strong>6 de 8</strong><small>fontes completas</small></section>
+</div>
+<section style="margin-bottom:16px">
+<div class="bar"><div><h2>Atividade no período</h2><small id="sel" aria-live="polite">Clique em um minuto para filtrar.</small></div>
+<div><button id="scale">Escala logarítmica</button> <button id="clear">Limpar seleção</button></div></div>
+<svg id="chart" viewBox="0 0 1000 270" role="img" aria-label="Eventos e indícios por minuto"></svg>
+</section>
+<div class="grid">
+<section><h2>Primeiros achados</h2>
+<div class="row"><span><b class="hi">Alta</b> · Limpeza de logs</span><small>13:53</small></div>
+<div class="row"><span><b class="hi">Alta</b> · Falhas de autenticação seguidas de sucesso</span><small>13:53</small></div>
+<div class="row"><span><b class="md">Média</b> · Instalação de serviço</span><small>13:54</small></div>
+<div class="row"><span><b class="md">Média</b> · Criação de tarefa agendada</span><small>13:44</small></div>
+</section>
+<section><h2>Táticas MITRE ATT&amp;CK</h2>
+<div class="row"><span>Persistência</span><b>6</b></div>
+<div class="row"><span>Acesso a credenciais</span><b>4</b></div>
+<div class="row"><span>Evasão de defesa</span><b>3</b></div>
+</section>
+</div>
+<section style="margin-bottom:16px"><h2>Mapa de calor por fonte</h2><div class="scroll"><div class="heat" id="heat"></div></div></section>
+<div class="grid three">
+<section><h2>Usuários</h2><div class="row"><span>operador-teste</span><b>42</b></div><div class="row"><span>SYSTEM</span><b>31</b></div></section>
+<section><h2>IPs</h2><div class="row"><span>192.0.2.55</span><b>12</b></div><div class="row"><span>192.0.2.10</span><b>5</b></div></section>
+<section><h2>Hosts</h2><div class="row"><span>CTIC-053573NB</span><b>73</b></div></section>
+</div>
+</main>
+<script>
+const ev=[5,15,18,70,100,8,17,2,2,6,2,2,2,2,2,7,2,2,3,2,4,18,6,2,2,3,16,2,3,5,2,3,6,9,8,3,6,5,11,6,3,7,2,3,15,2,14,12,10,20,26,8,2,5,11,6,2,8,19,75,894];
+const find={50:1,59:9,60:3},$=id=>document.getElementById(id);
+const time=i=>{const m=774+i;return Math.floor(m/60)+':'+String(m%60).padStart(2,'0')};
+let log=false,sel=null;
+function draw(){
+const f=v=>log?Math.log10(v+1)/3:v/900,x=i=>45+i*15.5;
+let s='<text x="0" y="14">Eventos</text><text x="0" y="200">Indícios</text><line x1="45" x2="991" y1="180" y2="180" stroke="#304054"/>';
+ev.forEach((v,i)=>{
+const h=Math.max(2,f(v)*155);
+s+=`<rect x="${x(i)}" y="${180-h}" width="11" height="${h}" rx="2" fill="#8cebdc" opacity="${sel===null||sel===i?1:.3}"/>`;
+if(find[i])s+=`<circle cx="${x(i)+5}" cy="222" r="${7+find[i]/2}" fill="#f5b95f"/><text x="${x(i)+5}" y="226" text-anchor="middle" style="fill:#0b2528">${find[i]}</text>`;
+if(i%10==0)s+=`<text x="${x(i)}" y="258">${time(i)}</text>`;
+s+=`<rect class="hit" data-i="${i}" x="${x(i)-2}" y="20" width="15.5" height="220"><title>${time(i)}: ${v} eventos, ${find[i]||0} indícios</title></rect>`;
+});
+$('chart').innerHTML=s;
+$('total').textContent=(sel===null?ev.reduce((a,b)=>a+b):ev[sel]).toLocaleString('pt-BR');
+$('range').textContent=sel===null?'12:54 – 13:54':time(sel);
+$('sel').textContent=sel===null?'Clique em um minuto para filtrar.':`${time(sel)}: ${ev[sel]} eventos e ${find[sel]||0} indícios.`;
+}
+$('chart').onclick=e=>{if(e.target.dataset.i){sel=+e.target.dataset.i;draw()}};
+$('clear').onclick=()=>{sel=null;draw()};
+$('scale').onclick=e=>{log=!log;e.target.textContent=log?'Escala linear':'Escala logarítmica';draw()};
+let h='';
+['Security','System','PowerShell','Sysmon'].forEach((n,r)=>{h+=`<span>${n}</span>`;for(let c=0;c<12;c++){const v=c==11?90-r*20:(c*7+r*5)%13;h+=`<i style="background:rgba(140,235,220,${.08+Math.min(v,60)/130})">${v}</i>`}});
+$('heat').innerHTML=h;
+draw();
+</script>
+</body>
+</html>

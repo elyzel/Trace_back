@@ -33,8 +33,10 @@ export interface TimePreview {
 export interface TimeRevision { at: string; configuration: TimeConfiguration; change: 'import' | 'origin' | 'display' }
 export interface CaseTime { profile: TimeProfile; configuration: TimeConfiguration; preview: TimePreview }
 
+export const defaultDisplayZone = 'America/Sao_Paulo'
+
 export const defaultTimeConfiguration: TimeConfiguration = {
-  application: 'all', origin: '', zones: {}, display: { mode: 'utc', zone: 'UTC' },
+  application: 'all', origin: '', zones: {}, display: { mode: 'custom', zone: defaultDisplayZone },
 }
 
 export function sourceTimeZone(configuration: TimeConfiguration, id: string) {

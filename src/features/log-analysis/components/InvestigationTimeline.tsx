@@ -1,9 +1,10 @@
 import { useVirtualizer } from '@tanstack/react-virtual'
-import { useEffect, useId, useMemo, useRef, useState } from 'react'
+import { useId, useMemo, useRef, useState, type ReactNode } from 'react'
 import type { CollectionStatus } from '../model/collection'
 import { categories, type CaseView, type EventDetails, type Period } from '../model/investigation'
 import type { EventCategory, Finding } from '../model/log'
 import { fitPeriod } from './PeriodBrush'
+import { ReportDetailPanel, ReportSectionHeader } from './ReportPanels'
 import { useWorkerQuery, type QueryWorker } from './investigation-client'
 import { formatEventTime, formatTime, numbers } from './report-format'
 
@@ -24,7 +25,7 @@ function TimelineRows({ viewId, total, zone, request, steps, onEvent }: {
   })
   const items = virtual.getVirtualItems()
   const block = Math.floor((items[0]?.index ?? 0) / 40) * 40
-  const command = useMemo(() => ({ kind: 'rows', viewId, offset: block, limit: 80 }) as const, [block, viewId])
+  const command = useMemo(() => total ? ({ kind: 'rows', viewId, offset: block, limit: 80 }) as const : null, [block, total, viewId])
   const { result, error } = useWorkerQuery(request, command)
   const rows = result?.viewId === viewId ? result : null
   if (!total) return <p className="mt-3 text-sm text-slate-300">Nenhum evento no recorte.</p>
@@ -113,12 +114,12 @@ interface TimelineProps {
   onSequence: (index: number) => void; onClearSequence: () => void
   order: EventCategory[]; collapsed: EventCategory[]; pinned: ReadonlySet<string>
   onOrder: (order: EventCategory[]) => void; onCollapse: (collapsed: EventCategory[]) => void
+  actions?: ReactNode
 }
 
 export function InvestigationTimeline(props: TimelineProps) {
   const { view, viewId, zone, full, period, request, sources, sequence, onPeriod, onEvent, onSequence, onClearSequence,
-    order, collapsed, pinned, onOrder, onCollapse } = props
-  const [text, setText] = useState(false)
+    order, collapsed, pinned, onOrder, onCollapse, actions } = props
   const hatchId = useId()
   const drag = useRef<number | null>(null)
   const limits = period ?? full
@@ -137,16 +138,18 @@ export function InvestigationTimeline(props: TimelineProps) {
   }
   return (
     <section className="import-card min-w-0 space-y-4 rounded-2xl p-4 sm:p-5" aria-labelledby="case-timeline-title">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 id="case-timeline-title" className="text-lg font-semibold text-white">Linha do tempo</h2>
-        {limits && <div className="flex flex-wrap items-center gap-2" aria-label="Zoom e deslocamento">
-          <button className="secondary-button" type="button" aria-label="Retroceder no tempo" onClick={() => pan(-0.5)}>←</button>
-          <button className="secondary-button" type="button" aria-label="Aproximar linha do tempo" onClick={() => zoom(0.5)}>+</button>
-          <button className="secondary-button" type="button" aria-label="Afastar linha do tempo" onClick={() => zoom(2)}>−</button>
-          <button className="secondary-button" type="button" aria-label="Avançar no tempo" onClick={() => pan(0.5)}>→</button>
-          <button className="secondary-button" type="button" onClick={() => onPeriod(null)}>Período inteiro</button>
-        </div>}
-      </div>
+      <ReportSectionHeader id="case-timeline-title" title="Linha do tempo"
+        count={{ value: view.rowCount, singular: 'registro no recorte', plural: 'registros no recorte' }}
+        actions={<div className="flex min-w-0 flex-wrap items-center gap-2">
+          {limits && <div role="group" className="flex flex-wrap items-center gap-2" aria-label="Zoom e deslocamento">
+            <button className="secondary-button" type="button" aria-label="Retroceder no tempo" onClick={() => pan(-0.5)}>←</button>
+            <button className="secondary-button" type="button" aria-label="Aproximar linha do tempo" onClick={() => zoom(0.5)}>+</button>
+            <button className="secondary-button" type="button" aria-label="Afastar linha do tempo" onClick={() => zoom(2)}>−</button>
+            <button className="secondary-button" type="button" aria-label="Avançar no tempo" onClick={() => pan(0.5)}>→</button>
+            <button className="secondary-button" type="button" onClick={() => onPeriod(null)}>Período inteiro</button>
+          </div>}
+          {actions}
+        </div>} />
       {sequence && <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-300/50 bg-amber-950/40 p-3 text-amber-100">
         <span className="text-sm">Sequência · {sequence.title} · {numbers.format(view.rowCount)} de {numbers.format(view.seqCount)} registros</span>
         <button type="button" className="secondary-button" onClick={onClearSequence}>Encerrar sequência</button>
@@ -235,12 +238,9 @@ export function InvestigationTimeline(props: TimelineProps) {
           })}
         </div>
       </> : <p className="text-sm text-slate-300">Nenhum evento tem horário válido para a linha do tempo.</p>}
-      <SourceTracks sources={sources} counts={view.sourceCounts} period={limits} zone={zone} />
-      {view.timeline.undatedEvents > 0 && <p className="text-xs text-slate-300">{numbers.format(view.timeline.undatedEvents)} eventos sem horário UTC disponíveis na lista.</p>}
-      <button type="button" className="secondary-button" aria-expanded={text || !!sequence} onClick={() => sequence ? onClearSequence() : setText(!text)}>
-        {sequence ? 'Voltar à lista do recorte' : text ? 'Ocultar dados da linha do tempo' : 'Ver dados da linha do tempo'}
-      </button>
-      {(text || sequence) && <>
+      <section aria-labelledby="chronological-title" className="min-w-0 space-y-2">
+        <h3 id="chronological-title" className="font-semibold text-white">Lista cronológica</h3>
+        {view.timeline.undatedEvents > 0 && <p className="text-xs text-slate-300">{numbers.format(view.timeline.undatedEvents)} eventos sem horário UTC disponíveis na lista.</p>}
         {view.gaps.length > 0 && <details className="text-xs text-slate-300">
           <summary className="cursor-pointer text-teal-200">Lacunas observadas no gráfico</summary>
           <ul className="mt-2 max-h-32 overflow-auto">
@@ -248,7 +248,8 @@ export function InvestigationTimeline(props: TimelineProps) {
           </ul>
         </details>}
         <TimelineRows key={viewId} viewId={viewId} total={view.rowCount} zone={zone} request={request} steps={sequence?.steps} onEvent={onEvent} />
-      </>}
+      </section>
+      <SourceTracks sources={sources} counts={view.sourceCounts} period={limits} zone={zone} />
     </section>
   )
 }
@@ -258,22 +259,15 @@ export function EventPanel({ detail, eventId, zone, minutes, note, pinned, onMin
   onMinutes: (minutes: number) => void; onPin: () => void; onNote: (note: string) => void
   onClose: () => void; onEvent: (id: string) => void; error: string | null
 }) {
-  const heading = useRef<HTMLHeadingElement>(null)
-  useEffect(() => { heading.current?.focus() }, [eventId, detail?.row.id])
   const event = detail?.event
   const navigate = (direction: 'previous' | 'next') => { const id = detail?.[direction]; if (id) onEvent(id) }
   return (
-    <aside role="dialog" aria-labelledby="event-panel-title" className="fixed inset-y-0 right-0 z-40 w-full max-w-lg overflow-auto border-l border-slate-600 bg-[#111d2c] p-5 shadow-2xl"
+    <ReportDetailPanel title={`Registro ${eventId}`} onClose={onClose}
       onKeyDown={(key) => {
-        if (key.key === 'Escape') { key.preventDefault(); onClose(); return }
         if ((key.target as HTMLElement).matches('input, textarea, select')) return
         if (key.key === 'ArrowLeft' || key.key === 'ArrowUp') { key.preventDefault(); navigate('previous') }
         if (key.key === 'ArrowRight' || key.key === 'ArrowDown') { key.preventDefault(); navigate('next') }
       }}>
-      <div className="flex items-center justify-between gap-2">
-        <h2 id="event-panel-title" ref={heading} tabIndex={-1} className="text-lg font-semibold text-white">Registro {eventId}</h2>
-        <button type="button" className="secondary-button" onClick={onClose}>Fechar</button>
-      </div>
       {error && <p className="mt-3 text-rose-200" role="alert">{error}</p>}
       {!event || !detail ? !error && <p role="status" className="mt-3 text-slate-300">Carregando registro…</p> : <>
         <p className="mt-2 text-sm text-teal-200">{detail.row.label} · {categories[detail.row.lane]}</p>
@@ -322,6 +316,6 @@ export function EventPanel({ detail, eventId, zone, minutes, note, pinned, onMin
           </li>)}
         </ul> : <p className="mt-2 text-sm text-slate-300">Nenhum evento relacionado pelos identificadores disponíveis.</p>}
       </>}
-    </aside>
+    </ReportDetailPanel>
   )
 }

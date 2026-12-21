@@ -1,26 +1,18 @@
-import {
-  flexRender, getCoreRowModel, getFilteredRowModel, getSortedRowModel, useReactTable,
-  type ColumnDef, type ColumnFiltersState, type FilterFn, type SortingState,
-} from '@tanstack/react-table'
-import { useVirtualizer } from '@tanstack/react-virtual'
-import { ArrowDown, ArrowUp, ArrowUpDown, ChevronRight, Search, X } from 'lucide-react'
-import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
+import { ChevronRight, Search, X } from 'lucide-react'
+import { useDeferredValue, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { AnalysisReport, Finding } from '../model/log'
 import { formatEventTime, formatPeriod, formatTime, numbers, severity } from './report-format'
+import { ReportSectionHeader } from './ReportPanels'
 
-const rowHeight = 56
 const recordsPerPage = 20
-const columnLayout: Record<string, string> = {
-  severity: 'w-23 sm:w-25',
-  ruleId: 'hidden w-37 sm:table-cell',
-  start: 'hidden w-46 sm:table-cell',
-}
+const findingsPerPage = 24
 
 function searchable(value: string) {
   return value.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
 }
 
-function FindingDetails({ finding, evidence, evidenceTitle, showOrigin, zone, onSequence, onClose }: {
+function FindingDetails({ id, finding, evidence, evidenceTitle, showOrigin, zone, onSequence, onClose }: {
+  id: string
   finding: Finding
   evidence: AnalysisReport['evidence']
   evidenceTitle: string
@@ -31,17 +23,23 @@ function FindingDetails({ finding, evidence, evidenceTitle, showOrigin, zone, on
 }) {
   const title = useRef<HTMLHeadingElement>(null)
   const [shown, setShown] = useState(recordsPerPage)
-  useEffect(() => { title.current?.focus() }, [])
+  useLayoutEffect(() => { title.current?.focus() }, [])
 
   return (
-    <section id="finding-details" aria-labelledby="finding-details-title" className="mt-4 min-w-0 rounded-xl border border-slate-700 bg-slate-950/40 p-4 text-sm text-slate-300">
+    <section id={id} aria-labelledby={id + '-title'} className="min-w-0 rounded-xl border border-slate-700 bg-slate-950/40 p-4 text-sm text-slate-300 wrap-anywhere"
+      onKeyDown={(event) => {
+        if (event.key !== 'Escape') return
+        event.preventDefault()
+        event.stopPropagation()
+        onClose()
+      }}>
       <div className="flex items-start justify-between gap-3">
-        <h3 ref={title} tabIndex={-1} id="finding-details-title" className="font-semibold text-white focus-visible:outline-teal-200">{finding.title}</h3>
+        <h3 ref={title} tabIndex={-1} id={id + '-title'} className="font-semibold text-white focus-visible:outline-teal-200 md:scroll-mt-40">{finding.title}</h3>
         <button type="button" aria-label="Fechar detalhes" onClick={onClose} className="grid size-8 shrink-0 cursor-pointer place-items-center rounded-md hover:bg-slate-800">
           <X aria-hidden="true" size={17} />
         </button>
       </div>
-      <p className="mt-1 text-xs text-slate-400">{formatPeriod(finding.start, finding.end, zone)}</p>
+      <p className="mt-1 text-xs text-slate-300">{severity[finding.severity].label} · {formatPeriod(finding.start, finding.end, zone)}</p>
       <p className="mt-3">{finding.explanation}</p>
       {finding.mitre?.length ? <p className="mt-2 text-xs text-teal-200">MITRE ATT&CK · {finding.mitre.map(({ technique }) => technique).join(' · ')}</p> : null}
       {finding.falsePositives && <p className="mt-2 text-xs text-slate-300">Falsos positivos comuns · {finding.falsePositives}</p>}
@@ -50,6 +48,7 @@ function FindingDetails({ finding, evidence, evidenceTitle, showOrigin, zone, on
       <ol className="space-y-2">
         {finding.eventIds.slice(0, shown).map((id) => {
           const event = evidence[id]
+          if (!event) return <li key={id} className="rounded-lg bg-slate-950 p-3 text-xs">Registro {id} · Evidência indisponível no resumo.</li>
           return (
             <li key={id} className="min-w-0 rounded-lg bg-slate-950 p-3">
               <p className="mb-2 text-xs text-slate-400">Registro {id} · {formatEventTime(event.timestamp, zone, event.timeZoneApplied ?? event.timeZoneOriginal)}</p>
@@ -59,7 +58,8 @@ function FindingDetails({ finding, evidence, evidenceTitle, showOrigin, zone, on
                   {event.rawRef.path} · Registro {numbers.format(event.rawRef.row)} no arquivo
                 </p>
               )}
-              <pre dir="auto" className="max-h-56 overflow-auto whitespace-pre-wrap [overflow-wrap:anywhere] text-xs text-slate-200">{event.raw}</pre>
+              <pre dir="auto" tabIndex={0} aria-label={`Conteúdo bruto do registro ${id}`}
+                className="max-h-56 overflow-auto whitespace-pre-wrap [overflow-wrap:anywhere] text-xs text-slate-200">{event.raw}</pre>
             </li>
           )
         })}
@@ -82,202 +82,183 @@ interface Props extends Pick<AnalysisReport, 'findings' | 'evidence' | 'coverage
 
 export function FindingsTable({ findings, coverage, evidence, evidenceTitle, showOrigin, zone = 'UTC', onSequence }: Props) {
   const [search, setSearch] = useState('')
-  const [filters, setFilters] = useState<ColumnFiltersState>([])
-  const [sorting, setSorting] = useState<SortingState>([{ id: 'start', desc: true }])
-  const [selected, setSelected] = useState<string | null>(null)
+  const [gradeFilter, setGradeFilter] = useState('')
+  const [ruleFilter, setRuleFilter] = useState('')
+  const [lessSevereFirst, setLessSevereFirst] = useState(false)
+  const [oldestFirst, setOldestFirst] = useState(false)
+  const [selected, setSelected] = useState<Finding | null>(null)
+  const [page, setPage] = useState(0)
   const query = useDeferredValue(search.trim())
-  const scroll = useRef<HTMLDivElement>(null)
+  const detailsId = useId()
   const trigger = useRef<HTMLButtonElement | null>(null)
 
-  const ruleTitles = useMemo(() => new Map(coverage.map((rule) => [rule.ruleId, rule.title])), [coverage])
-  const filterByText = useMemo<FilterFn<Finding>>(() => {
-    const filter: FilterFn<Finding> = ({ original: finding }, _, terms: string[]) => {
-      const summary = searchable([finding.title, finding.explanation, ruleTitles.get(finding.ruleId), severity[finding.severity].label,
-        ...finding.mitre?.map(({ technique }) => technique) ?? []].join(' '))
-      const remaining = terms.filter((term) => !summary.includes(term))
-      if (remaining.length === 0) return true
-
-      const matched = new Set<string>()
-      for (const id of finding.eventIds) {
-        const event = evidence[id]
-        if (!event) continue
-        const text = searchable([event.user, event.ip, event.host, event.source, event.eventId, event.rawRef?.path, event.raw].join(' '))
-        for (const term of remaining) if (text.includes(term)) matched.add(term)
-        if (remaining.every((term) => matched.has(term))) return true
-      }
-      return false
+  const rules = useMemo(() => {
+    const entries = new Map(coverage.map(({ ruleId, title, limitation }) => [ruleId, { title, limitation }]))
+    for (const { ruleId } of findings) {
+      if (!entries.has(ruleId)) entries.set(ruleId, { title: ruleId, limitation: null })
     }
-    filter.resolveFilterValue = (value: string) => [...new Set(searchable(value).split(/\s+/).filter(Boolean))]
-    return filter
-  }, [evidence, ruleTitles])
+    return entries
+  }, [coverage, findings])
 
-  const columns = useMemo<ColumnDef<Finding>[]>(() => [
-    {
-      accessorKey: 'severity', header: 'Severidade', filterFn: 'equalsString', sortDescFirst: true,
-      sortingFn: (a, b) => severity[a.original.severity].rank - severity[b.original.severity].rank,
-      cell: ({ row }) => {
-        const grade = severity[row.original.severity]
-        return <span className={`rounded-md px-2 py-1 text-xs font-semibold ${grade.className}`}>{grade.label}</span>
-      },
-    },
-    { accessorKey: 'ruleId', header: 'Regra', filterFn: 'equalsString', enableSorting: false,
-      cell: ({ row }) => ruleTitles.get(row.original.ruleId) ?? row.original.ruleId },
-    {
-      accessorKey: 'title', header: 'Achado', enableSorting: false,
-      cell: ({ row }) => (
-        <button
-          type="button"
-          aria-label={row.original.title}
-          aria-expanded={selected === row.id}
-          aria-controls={selected === row.id ? 'finding-details' : undefined}
-          className="flex w-full cursor-pointer items-center justify-between gap-2 rounded text-left font-medium text-teal-200 hover:text-teal-100"
-          onClick={(event) => {
-            trigger.current = event.currentTarget
-            setSelected(selected === row.id ? null : row.id)
-          }}
-        >
-          <span className="min-w-0">
-            <span className="line-clamp-2 sm:block sm:truncate">{row.original.title}</span>
-            <span aria-hidden="true" className="mt-1 block truncate font-normal text-slate-400 sm:hidden">{formatTime(row.original.start, zone)}</span>
-          </span>
-          <ChevronRight size={15} aria-hidden="true" className="shrink-0" />
-        </button>
-      ),
-    },
-    {
-      id: 'start', accessorFn: (finding) => finding.start ?? undefined, header: zone === 'UTC' ? 'Início (UTC)' : 'Início', sortDescFirst: true, sortUndefined: 'last',
-      cell: ({ row }) => formatTime(row.original.start, zone),
-    },
-  ], [ruleTitles, selected, zone])
+  const rows = useMemo(() => {
+    const terms = [...new Set(searchable(query).split(/\s+/).filter(Boolean))]
+    return findings
+      .map((finding, index) => ({ finding, index, rule: rules.get(finding.ruleId)?.title ?? finding.ruleId }))
+      .filter(({ finding, rule }) => (!gradeFilter || finding.severity === gradeFilter)
+        && (!ruleFilter || finding.ruleId === ruleFilter)
+        && matchesFinding(finding, rule, evidence, terms))
+      .sort((a, b) => {
+        const bySeverity = severity[b.finding.severity].rank - severity[a.finding.severity].rank
+        const byRule = a.rule.localeCompare(b.rule, 'pt-BR') || a.finding.ruleId.localeCompare(b.finding.ruleId)
+        return (lessSevereFirst ? -bySeverity : bySeverity) || byRule
+          || compareFindingDates(a.finding.start, b.finding.start, oldestFirst)
+      })
+  }, [evidence, findings, gradeFilter, lessSevereFirst, oldestFirst, query, ruleFilter, rules])
 
-  const table = useReactTable({
-    data: findings, columns,
-    getRowId: (finding) => `${finding.ruleId}:${finding.eventIds[0]}:${finding.eventIds.at(-1)}`,
-    state: { columnFilters: filters, globalFilter: query, sorting },
-    onColumnFiltersChange: setFilters, onSortingChange: setSorting,
-    getColumnCanGlobalFilter: (column) => column.id === 'title', globalFilterFn: filterByText,
-    getCoreRowModel: getCoreRowModel(), getFilteredRowModel: getFilteredRowModel(), getSortedRowModel: getSortedRowModel(),
-  })
-  const rows = table.getRowModel().rows
-  const windowRows = rows.length > 24
-  const visible = useVirtualizer({
-    enabled: windowRows, count: rows.length, getScrollElement: () => scroll.current,
-    estimateSize: () => rowHeight, overscan: 6, initialRect: { width: 760, height: 400 },
-  })
-  const items = visible.getVirtualItems()
-  const displayed = windowRows ? items.map((item) => item.index) : rows.map((_, index) => index)
-  const before = windowRows ? items[0]?.start ?? 0 : 0
-  const after = windowRows ? visible.getTotalSize() - (items.at(-1)?.end ?? 0) : 0
-  const selectedFinding = selected === null ? undefined : table.getCoreRowModel().rowsById[selected]?.original
+  const offset = Math.min(page, Math.max(0, Math.ceil(rows.length / findingsPerPage) - 1)) * findingsPerPage
+  const visible = rows.slice(offset, offset + findingsPerPage)
+  const groups = new Map<Finding['severity'], Map<string, typeof visible>>()
+  for (const row of visible) {
+    const { severity: grade, ruleId } = row.finding
+    const byRule = groups.get(grade) ?? new Map<string, typeof visible>()
+    const items = byRule.get(ruleId) ?? []
+    items.push(row)
+    byRule.set(ruleId, items)
+    groups.set(grade, byRule)
+  }
 
-  useEffect(() => {
-    if (scroll.current) scroll.current.scrollTop = 0
-  }, [filters, query, sorting])
+  const activeFinding = selected && visible.some(({ finding }) => finding === selected) ? selected : null
+  const hasFilters = !!(search || gradeFilter || ruleFilter)
+  const resetSelection = () => { setPage(0); setSelected(null) }
 
   return (
     <section className="import-card min-w-0 rounded-2xl p-4 sm:p-6" aria-labelledby="findings-title">
-      <h2 id="findings-title" className="text-lg font-semibold text-white">Achados</h2>
-      <p className="mt-1 text-sm text-slate-300">Os achados são indícios para investigação. Abra um item para ver os registros que motivaram o alerta.</p>
+      <ReportSectionHeader id="findings-title" title="Achados"
+        count={{ value: findings.length, singular: 'indício no recorte', plural: 'indícios no recorte' }} />
       {findings.length === 0 ? (
         <p className="mt-4 text-sm text-slate-300">
           {coverage.some((rule) => !rule.limitation)
             ? 'As regras avaliadas não encontraram indícios.' : 'Nenhuma regra pôde ser avaliada. Consulte a cobertura das regras.'}
         </p>
-      ) : (
-        <>
-          <div className="mt-4 grid items-end gap-3 md:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)_auto]">
-            <label className="min-w-0 text-xs font-medium text-slate-300">
-              Buscar achados
-              <span className="relative mt-1.5 block">
-                <Search size={16} aria-hidden="true" className="pointer-events-none absolute top-3 left-3 text-slate-400" />
-                <input
-                  type="search" value={search} placeholder="Título, usuário, IP, host ou registro"
-                  className="report-field"
-                  onChange={(event) => { setSearch(event.target.value); setSelected(null) }}
-                />
-              </span>
-            </label>
-            <label className="min-w-0 text-xs font-medium text-slate-300">
-              Severidade
-              <select
-                className="report-field mt-1.5" value={String(table.getColumn('severity')?.getFilterValue() ?? '')}
-                onChange={(event) => { table.getColumn('severity')?.setFilterValue(event.target.value || undefined); setSelected(null) }}
-              >
-                <option value="">Todas</option>
-                {Object.entries(severity).map(([key, grade]) => <option key={key} value={key}>{grade.label}</option>)}
-              </select>
-            </label>
-            <label className="min-w-0 text-xs font-medium text-slate-300">
-              Regra
-              <select
-                className="report-field mt-1.5" value={String(table.getColumn('ruleId')?.getFilterValue() ?? '')}
-                onChange={(event) => { table.getColumn('ruleId')?.setFilterValue(event.target.value || undefined); setSelected(null) }}
-              >
-                <option value="">Todas</option>
-                {coverage.map((rule) => <option key={rule.ruleId} value={rule.ruleId} disabled={!!rule.limitation}>
-                  {rule.title}{rule.limitation ? ' (Não avaliada)' : ''}
-                </option>)}
-              </select>
-            </label>
-            <button
-              type="button" className="secondary-button justify-self-start disabled:opacity-50" disabled={!search && !filters.length}
-              onClick={() => { setSearch(''); setFilters([]); setSelected(null) }}
-            >
-              Limpar filtros
-            </button>
-          </div>
+      ) : <>
+        <div className="mt-4 grid items-end gap-3 sm:grid-cols-2 xl:grid-cols-[minmax(0,2fr)_repeat(3,minmax(0,1fr))_auto]">
+          <label className="min-w-0 text-xs font-medium text-slate-300">
+            Buscar achados
+            <span className="relative mt-1.5 block">
+              <Search size={16} aria-hidden="true" className="pointer-events-none absolute top-3 left-3 text-slate-400" />
+              <input type="search" value={search} placeholder="Título, usuário, IP, host ou registro" className="report-field"
+                onChange={(event) => { setSearch(event.target.value); resetSelection() }} />
+            </span>
+          </label>
+          <label className="min-w-0 text-xs font-medium text-slate-300">Severidade
+            <select className="report-field mt-1.5" value={gradeFilter}
+              onChange={(event) => { setGradeFilter(event.target.value); resetSelection() }}>
+              <option value="">Todas</option>
+              {Object.entries(severity).map(([key, grade]) => <option key={key} value={key}>{grade.label}</option>)}
+            </select>
+          </label>
+          <label className="min-w-0 text-xs font-medium text-slate-300">Regra
+            <select className="report-field mt-1.5" value={ruleFilter}
+              onChange={(event) => { setRuleFilter(event.target.value); resetSelection() }}>
+              <option value="">Todas</option>
+              {[...rules].map(([key, rule]) => <option key={key} value={key} disabled={!!rule.limitation}>
+                {rule.title}{rule.limitation ? ' (Não avaliada)' : ''}
+              </option>)}
+            </select>
+          </label>
+          <label className="min-w-0 text-xs font-medium text-slate-300">Ordenação
+            <select className="report-field mt-1.5" value={(lessSevereFirst ? 'low' : 'high') + (oldestFirst ? '-old' : '-new')}
+              onChange={(event) => {
+                setLessSevereFirst(event.target.value.startsWith('low'))
+                setOldestFirst(event.target.value.endsWith('old'))
+                resetSelection()
+              }}>
+              <option value="high-new">Mais graves · mais recentes</option>
+              <option value="high-old">Mais graves · mais antigos</option>
+              <option value="low-new">Menos graves · mais recentes</option>
+              <option value="low-old">Menos graves · mais antigos</option>
+            </select>
+          </label>
+          <button type="button" className="secondary-button justify-self-start disabled:opacity-50" disabled={!hasFilters}
+            onClick={() => { setSearch(''); setGradeFilter(''); setRuleFilter(''); resetSelection() }}>Limpar filtros</button>
+        </div>
 
-          <p role="status" className="mt-4 mb-2 text-xs text-slate-400">
-            {numbers.format(rows.length)} de {numbers.format(findings.length)} achados
-          </p>
-          {rows.length === 0 ? (
-            <p className="rounded-lg border border-slate-700 p-4 text-sm text-slate-300">Nenhum achado corresponde aos filtros.</p>
-          ) : (
-            <div ref={scroll} tabIndex={0} aria-label="Tabela rolável de achados" className="max-h-[27rem] overflow-auto rounded-xl border border-slate-700/80 bg-slate-950/35 focus-visible:outline-teal-200">
-              <table className="w-full table-fixed text-left text-sm" aria-label="Achados da análise" aria-rowcount={rows.length + 1}>
-                <thead className="sticky top-0 z-10 bg-[#172337] text-xs text-slate-300">
-                  {table.getHeaderGroups().map((group) => (
-                    <tr key={group.id}>
-                      {group.headers.map((header) => {
-                        const order = header.column.getIsSorted()
-                        const SortIcon = order === 'asc' ? ArrowUp : order === 'desc' ? ArrowDown : ArrowUpDown
-                        const label = flexRender(header.column.columnDef.header, header.getContext())
-                        return (
-                          <th key={header.id} scope="col" aria-sort={order ? order === 'asc' ? 'ascending' : 'descending' : undefined} className={`px-3 py-3 ${columnLayout[header.column.id] ?? ''}`}>
-                            {header.column.getCanSort() ? (
-                              <button type="button" className="inline-flex cursor-pointer items-center gap-1 rounded" onClick={header.column.getToggleSortingHandler()}>
-                                {label}<SortIcon size={13} aria-hidden="true" />
-                              </button>
-                            ) : label}
-                          </th>
-                        )
-                      })}
-                    </tr>
-                  ))}
-                </thead>
-                <tbody className="text-slate-300">
-                  {before > 0 && <tr aria-hidden="true"><td colSpan={columns.length} style={{ height: before }} /></tr>}
-                  {displayed.map((index) => {
-                    const row = rows[index]
-                    return (
-                      <tr key={row.id} aria-rowindex={index + 2} style={{ height: rowHeight }} className="border-b border-slate-800/85 hover:bg-slate-800/35">
-                        {row.getVisibleCells().map((cell) => (
-                          <td key={cell.id} className={`truncate px-3 text-xs ${columnLayout[cell.column.id] ?? ''}`}>{flexRender(cell.column.columnDef.cell, cell.getContext())}</td>
+        <p role="status" className="mt-4 mb-2 text-xs text-slate-300">
+          {numbers.format(rows.length)} de {numbers.format(findings.length)} achados
+        </p>
+        {!rows.length ? (
+          <p className="rounded-lg border border-slate-700 p-4 text-sm text-slate-300">Nenhum achado corresponde aos filtros.</p>
+        ) : (
+          <div className="grid min-w-0 items-start gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
+            <section aria-label="Achados agrupados" tabIndex={0}
+              className="max-h-[min(38rem,65dvh)] min-w-0 space-y-2 overflow-auto rounded-xl border border-slate-700 bg-slate-950/35 p-2">
+              {[...groups].map(([grade, byRule]) => (
+                <div key={grade} className="rounded-lg bg-slate-900/70 p-2">
+                  <h3 className={'inline-block rounded px-2 py-1 text-xs font-semibold ' + severity[grade].className}>{severity[grade].label}</h3>
+                  {[...byRule].map(([ruleId, items]) => (
+                    <div key={ruleId} className="mt-2">
+                      <h4 className="border-b border-slate-700 px-2 pb-1 text-xs font-semibold text-slate-300 wrap-anywhere">{items[0].rule}</h4>
+                      <ul className="space-y-1 pt-1">
+                        {items.map(({ finding, index }) => (
+                          <li key={index}>
+                            <button type="button" aria-label={finding.title} aria-expanded={finding === activeFinding}
+                              aria-controls={finding === activeFinding ? detailsId : undefined}
+                              className={'flex w-full items-start justify-between gap-2 rounded-md px-2 py-2 text-left text-sm text-teal-100 hover:bg-slate-800 ' + (finding === activeFinding ? 'bg-teal-950 ring-1 ring-teal-500/60' : '')}
+                              onClick={(event) => {
+                                trigger.current = event.currentTarget
+                                setSelected(finding === activeFinding ? null : finding)
+                              }}>
+                              <span className="min-w-0 wrap-anywhere">
+                                {finding.title}
+                                <span className="mt-1 block text-xs text-slate-300">{formatTime(finding.start, zone)}</span>
+                              </span>
+                              <ChevronRight size={15} aria-hidden="true" className="mt-0.5 shrink-0" />
+                            </button>
+                          </li>
                         ))}
-                      </tr>
-                    )
-                  })}
-                  {after > 0 && <tr aria-hidden="true"><td colSpan={columns.length} style={{ height: after }} /></tr>}
-                </tbody>
-              </table>
-            </div>
-          )}
-          {selectedFinding && (
-            <FindingDetails key={selected} finding={selectedFinding} evidence={evidence} evidenceTitle={evidenceTitle} showOrigin={showOrigin} zone={zone} onSequence={onSequence}
+                      </ul>
+                    </div>
+                  ))}
+                </div>
+              ))}
+              {rows.length > findingsPerPage && <nav className="flex flex-wrap items-center gap-2 p-1 text-xs text-slate-300" aria-label="Paginação dos achados">
+                <button type="button" className="secondary-button disabled:opacity-50" disabled={offset === 0}
+                  onClick={() => { setPage(offset / findingsPerPage - 1); setSelected(null) }}>Anterior</button>
+                <button type="button" className="secondary-button disabled:opacity-50" disabled={offset + findingsPerPage >= rows.length}
+                  onClick={() => { setPage(offset / findingsPerPage + 1); setSelected(null) }}>Próxima</button>
+                <span aria-live="polite">{numbers.format(offset + 1)}–{numbers.format(offset + visible.length)} de {numbers.format(rows.length)}</span>
+              </nav>}
+            </section>
+            {activeFinding ? <FindingDetails key={findings.indexOf(activeFinding)} id={detailsId} finding={activeFinding} evidence={evidence}
+              evidenceTitle={evidenceTitle} showOrigin={showOrigin} zone={zone} onSequence={onSequence}
               onClose={() => { setSelected(null); trigger.current?.focus() }} />
-          )}
-        </>
-      )}
+              : <p className="min-w-0 rounded-xl border border-slate-700 p-4 text-sm text-slate-300">Selecione um achado para ver os registros que sustentam o indício.</p>}
+          </div>
+        )}
+      </>}
     </section>
   )
+}
+
+function compareFindingDates(a: string | null, b: string | null, oldestFirst: boolean) {
+  if (a === null) return b === null ? 0 : 1
+  if (b === null) return -1
+  return oldestFirst ? a.localeCompare(b) : b.localeCompare(a)
+}
+
+function matchesFinding(finding: Finding, rule: string, evidence: AnalysisReport['evidence'], terms: string[]) {
+  if (!terms.length) return true
+  const summary = searchable([finding.title, finding.explanation, finding.ruleId, rule, severity[finding.severity].label,
+    ...finding.mitre?.map(({ technique }) => technique) ?? []].join(' '))
+  const remaining = new Set(terms.filter((term) => !summary.includes(term)))
+  if (!remaining.size) return true
+
+  for (const id of finding.eventIds) {
+    const event = evidence[id]
+    if (!event) continue
+    const text = searchable([event.user, event.ip, event.host, event.source, event.eventId, event.rawRef?.path, event.raw].join(' '))
+    for (const term of remaining) if (text.includes(term)) remaining.delete(term)
+    if (!remaining.size) return true
+  }
+  return false
 }

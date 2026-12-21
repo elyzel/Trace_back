@@ -71,7 +71,7 @@ export function NavRail({ active, findings, onImport }: { active: ReportSection;
           const { id, label, icon: Icon } = section
           const badge = 'badge' in section && findings > 0 ? countFormat.format(findings) : null
           return (
-            <button key={id} type="button" id={reportTabId(id)} className="report-rail__tab" role="tab"
+            <button key={id} type="button" id={reportTabId(id)} className="report-rail__tab" role="tab" lang="pt-BR"
               aria-controls={reportPanelId(id)} aria-selected={id === active} tabIndex={id === (focused ?? active) ? 0 : -1}
               aria-label={badge ? `${label}, ${badge} ${findings === 1 ? 'indício' : 'indícios'}` : undefined}
               onFocus={() => setFocused(id)} onKeyDown={(event) => moveFocus(event, index)} onClick={() => openReportSection(id)}>

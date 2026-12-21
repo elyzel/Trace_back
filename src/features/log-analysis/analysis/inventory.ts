@@ -8,7 +8,7 @@ import { windowsChannel } from '../rules/windows-source'
 import { eventEntities, ipKey, lookupKey, processKey, type EntityRecord } from './entities'
 
 const types: [InventoryKind, RegExp][] = [
-  ['os', /^(?:sistema|instalacoes so)$/], ['storageHistory', /^historico armazenamento$/], ['storage', /^(?:armazenamento|discos presentes)$/],
+  ['os', /^(?:sistema|instalacoes so)$/], ['storageHistory', /^historico armazenamento$/], ['formatting', /^evidencias formatacao$/], ['storage', /^(?:armazenamento|discos presentes)$/],
   ['software', /^(?:softwares?|installed software|softwares? instalados?)$/],
   ['process', /\b(?:process(?:es)?|processos?)\b/], ['service', /\b(?:services?|servicos?)\b/],
   ['task', /\b(?:tasks?|tarefas?)\b/], ['registry', /\b(?:registry|registros?|autoruns?|run(?:once)?)\b/],
@@ -145,7 +145,7 @@ export function buildInventory(items: SnapshotItem[], records: EntityRecord[], s
     const isTcp = kind === 'tcp' && (/\btcp[46]?\b/i.test(item.kind) || /^tcp[46]?$/i.test(field(fields, 'protocol', 'proto')))
       && !/^udp[46]?$/i.test(field(fields, 'protocol', 'proto'))
     // These snapshots describe the acquired host, even when captured after the selected event window.
-    const currentInventory = ['software', 'os', 'storage', 'user', 'group', 'tcp', 'network'].includes(kind)
+    const currentInventory = ['software', 'os', 'storage', 'user', 'group', 'tcp', 'network', 'formatting'].includes(kind)
     const filterDates = kind === 'storageHistory' && item.observedAt ? [timeOf(item.observedAt)] : dates
     if (!currentInventory && filters.period && !filterDates.some((date) => within(date, filters.period!))
       && !change && !(isTcp && remote)) continue

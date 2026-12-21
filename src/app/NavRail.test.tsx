@@ -8,6 +8,12 @@ import { InvestigationWorkspace } from '../features/log-analysis/components/Inve
 import type { InvestigationInfo, InvestigationRequest } from '../features/log-analysis/model/investigation'
 import type { AnalysisReport, Finding } from '../features/log-analysis/model/log'
 
+vi.mock('../features/log-analysis/components/TimelineChart', () => ({
+  default: ({ buckets, logScale }: { buckets: unknown[]; logScale?: boolean }) => (
+    <div role="img" aria-label={`Gráfico mock com ${buckets.length} intervalos${logScale ? ' (log)' : ''}`} />
+  ),
+}))
+
 const start = '2026-11-26T12:00:00Z'
 const end = '2026-11-26T12:20:00Z'
 const period = [Date.parse(start), Date.parse(end)] as const
@@ -61,10 +67,14 @@ function showReport({ findings = [finding], mobile = false, browsing = false, en
       const snapshot = { host: 'host-demo', collectedAt: end }
       const device = { Name: 'Disco externo', DeviceInstanceId: 'USBSTOR\\DEMO-123' }
       currentReport.collection = { collectedAt: end, sources: [], snapshots: [
+        { ...snapshot, kind: 'evidencias-formatacao', fields: { Status: 'Confirmado', Disk: 'Disco 7',
+          User: 'LAB\\operador', UserSource: 'Conta de execução da transcrição', Source: 'DiskPart', SourceLine: 18 } },
+        { ...snapshot, kind: 'evidencias-formatacao', fields: { Status: 'Inconclusivo', Source: 'Security/4688',
+          RecordId: '99', ObservedUtc: '2026-11-26T12:03:00Z' } },
         { ...snapshot, kind: 'armazenamento', fields: { Name: 'E:\\', DriveFormat: 'NTFS', TotalSize: 64 * 2 ** 30 } },
         { ...snapshot, kind: 'discos-presentes', fields: { Name: 'SSD local', BusType: 'NVMe', SerialNumber: 'SSD-123' } },
         { ...snapshot, kind: 'particoes', fields: { Name: 'Disco 0 / Partição 1', PartitionType: 'System', SizeBytes: 260 * 2 ** 20 } },
-        { ...snapshot, kind: 'sistema', fields: { Caption: 'Windows 11', Version: '10.0.26100' } },
+        { ...snapshot, kind: 'sistema', fields: { Caption: 'Windows 11', Version: '10.0.26100', InstallDateUtc: '2025-05-30T11:54:45Z' } },
         { ...snapshot, kind: 'instalacoes-so', fields: { Name: 'Ubuntu', Volume: 'E:', State: 'Detected' } },
         { ...snapshot, kind: 'historico-armazenamento', observedAt: start,
           fields: { ...device, Source: 'Security/6416', RecordId: 55, ObservationKind: 'Recognized' },
@@ -134,10 +144,22 @@ describe('navegação do relatório', () => {
     expect(inventory.getByText('Perfil desconectado · S-1-5-21-42-3001')).toBeTruthy()
   })
 
+  it('separa registro de formatação confirmada da criação de processo sem confirmação', async () => {
+    showReport({ storage: true })
+    fireEvent.click(tab('Inventário'))
+    const inventory = within(await screen.findByRole('tabpanel', { name: 'Inventário' }))
+    expect(await inventory.findByText('Formatação confirmada na fonte')).toBeTruthy()
+    expect(inventory.getByText('Disco · Disco 7')).toBeTruthy()
+    expect(inventory.getByText('Conta · LAB\\operador')).toBeTruthy()
+    expect(inventory.getByText('Inconclusivo', { selector: 'strong' })).toBeTruthy()
+    expect(inventory.getByText(/Security\/4688 · RecordId 99/)).toBeTruthy()
+  })
+
   it('exibe o sistema ativo e a instalação detectada no Inventário', async () => {
     window.history.replaceState(null, '', '#inventario')
     showReport({ storage: true })
     const inventory = within(await screen.findByRole('tabpanel', { name: 'Inventário' }))
+    expect(await inventory.findByText(/Instalação reportada pelo sistema.*30\/05\/2025/)).toBeTruthy()
     expect(await inventory.findByText('Em execução na coleta')).toBeTruthy()
     expect(await inventory.findByText('Instalação detectada · E:')).toBeTruthy()
   })
@@ -192,8 +214,27 @@ describe('navegação do relatório', () => {
     fireEvent.change(search, { target: { value: 'CDN.EXAMPLE' } })
     expect(await section.findByText('manual.pdf')).toBeTruthy()
     fireEvent.click(section.getByRole('button', { name: 'Abrir registro 2 na Linha do tempo' }))
-    expect(await screen.findByRole('tabpanel', { name: 'Linha do tempo' })).toBeTruthy()
-    expect(await screen.findByRole('dialog', { name: 'Registro 2' })).toBeTruthy()
+    const timeline = await screen.findByRole('tabpanel', { name: 'Linha do tempo' })
+    expect(await within(timeline).findByRole('table', { name: 'Eventos em ordem cronológica' })).toBeTruthy()
+    const panel = await screen.findByRole('dialog', { name: 'Registro 2' })
+    const heading = within(panel).getByRole('heading', { name: 'Registro 2' })
+    expect(document.activeElement).toBe(heading)
+    expect(within(panel).getByRole('button', { name: 'Fechar' })).toBeTruthy()
+    expect(await within(panel).findByRole('heading', { name: 'Registro bruto' })).toBeTruthy()
+    fireEvent.click(within(panel).getByRole('button', { name: 'Fixar na narrativa' }))
+    fireEvent.change(within(panel).getByRole('textbox', { name: 'Anotação' }), { target: { value: 'Download para revisão' } })
+    fireEvent.keyDown(heading, { key: 'Escape' })
+    expect(screen.queryByRole('dialog', { name: 'Registro 2' })).toBeNull()
+    expect(document.activeElement).toBe(tab('Linha do tempo'))
+    const narrativeButton = within(timeline).getByRole('button', { name: 'Narrativa 1' })
+    fireEvent.click(narrativeButton)
+    const narrative = screen.getByRole('dialog', { name: 'Narrativa' })
+    expect(within(narrative).getByText('Download para revisão')).toBeTruthy()
+    expect(within(narrative).getByRole('button', { name: 'Exportar narrativa Markdown' })).toBeTruthy()
+    fireEvent.click(within(narrative).getByRole('button', { name: /^Registro 2/ }))
+    expect(screen.queryByRole('dialog', { name: 'Narrativa' })).toBeNull()
+    fireEvent.click(within(await screen.findByRole('dialog', { name: 'Registro 2' })).getByRole('button', { name: 'Fechar' }))
+    expect(document.activeElement).toBe(narrativeButton)
   })
 
   it('oculta o badge sem indícios e anuncia a aba selecionada pelo hash', () => {
@@ -210,6 +251,15 @@ describe('navegação do relatório', () => {
     window.history.replaceState(null, '', '#invalido')
     showReport()
     expect(screen.getByRole('tabpanel', { name: 'Visão geral' })).toBeTruthy()
+    const timeButton = screen.getByRole('button', { name: /Configuração temporal, fuso exibido: Brasília \(UTC−3\)/ })
+    fireEvent.click(timeButton)
+    const zoneSelect = screen.getByRole('combobox', { name: 'Fuso exibido' })
+    expect(zoneSelect).toHaveProperty('value', 'America/Sao_Paulo')
+    fireEvent.change(zoneSelect, { target: { value: 'UTC' } })
+    expect(screen.getByRole('button', { name: 'Configuração temporal, fuso exibido: UTC' })).toBeTruthy()
+    fireEvent.keyDown(zoneSelect, { key: 'Escape' })
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Configuração temporal, fuso exibido: UTC' }))
+    expect(screen.queryByRole('combobox', { name: 'Fuso exibido' })).toBeNull()
     fireEvent.click(tab('Inventário'))
     expect(window.location.hash).toBe('#inventario')
     expect(await screen.findByRole('tabpanel', { name: 'Inventário' })).toBeTruthy()
@@ -261,5 +311,24 @@ describe('navegação do relatório', () => {
     })))
     expect((filters.getByRole('slider', { name: 'Início' }) as HTMLInputElement).value).toBe(String(first))
     expect(screen.getByText('1 host(s) selecionado(s)')).toBeTruthy()
+  })
+
+  it('mostra o gráfico sempre visível na Visão geral sem minimapa duplicado', async () => {
+    showReport({ entities: true })
+    const overview = within(screen.getByRole('tabpanel', { name: 'Visão geral' }))
+    const filters = within(screen.getByRole('region', { name: 'Filtros globais do caso' }))
+    expect(await overview.findByRole('heading', { name: 'Atividade no período' })).toBeTruthy()
+    expect(overview.getByText(/Intervalos de .* em Brasília\./)).toBeTruthy()
+    expect(filters.queryByRole('slider', { name: 'Início' })).toBeNull()
+    const scaleBtn = overview.getByRole('button', { name: 'Escala logarítmica' })
+    expect(scaleBtn.getAttribute('aria-pressed')).toBe('false')
+    fireEvent.click(scaleBtn)
+    expect(overview.getByRole('button', { name: 'Escala linear' }).getAttribute('aria-pressed')).toBe('true')
+    fireEvent.click(overview.getByRole('button', { name: 'Próximo intervalo' }))
+    expect(overview.getByRole('button', { name: 'Limpar seleção' })).toHaveProperty('disabled', false)
+    expect(filters.getByRole('button', { name: 'Remover filtro de período' })).toBeTruthy()
+    fireEvent.click(tab('Linha do tempo'))
+    await screen.findByRole('tabpanel', { name: 'Linha do tempo' })
+    expect(filters.getByRole('slider', { name: 'Início' })).toBeTruthy()
   })
 })
