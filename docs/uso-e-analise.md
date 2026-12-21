@@ -69,6 +69,14 @@ A navegação fica à esquerda em desktop e tablet e na barra inferior em telas 
 4. Em **Entidades por resultado**, alterne entre **Falhas**, **Sucessos** e **Sem resultado informado**. Cada lista mostra até cinco valores. A contagem usa uma identidade principal por evento, priorizando a conta de destino em eventos de autenticação. Cada IP distinto pode contribuir uma vez por evento. O painel reúne aliases locais como SYSTEM, LOCAL SERVICE e NETWORK SERVICE e mantém SIDs sem resolução em sua própria lista. [Contas de serviço locais do Windows](https://learn.microsoft.com/en-us/windows/security/identity-protection/access-control/local-accounts)
 5. Use **Primeiros achados** para ir à sequência de um indício. São exibidos até cinco itens em ordem de severidade, com os mais recentes primeiro em caso de empate.
 
+### Exportar nota de análise
+
+Na **Visão geral**, selecione **Exportar nota de análise**. A estimativa informa os eventos e achados incluídos. O recorte atual é o padrão. Você também pode usar o caso inteiro ou restringir a seleção a determinados hosts. A geração ocorre no worker local e pode ser cancelada.
+
+**Executivo** gera Markdown com até 100 KB. **Padrão** busca manter o Markdown em 500 KB e tem teto de 2 MB. **Completo** inclui a nota com índice e apêndices em CSV e JSONL, em um ZIP sem compressão limitado a 3,5 GiB. A nota indica quando exibe apenas parte de uma lista. Em exportações repetidas, a linha **Gerado em** registra o horário UTC da exportação. Com esse horário fixado, os arquivos são determinísticos.
+
+Ao mascarar identidades, usuários, IPs, hosts e SIDs recebem pseudônimos consistentes no pacote. Fontes e caminhos também são mascarados. Para preservar a privacidade quando uma identidade aparece em texto livre, a exportação omite anotações, mensagens, trechos brutos e outras descrições livres nesse modo. O mapa de pseudônimos fica no navegador durante a geração. A exportação da narrativa permanece disponível na Linha do tempo.
+
 ### Explorar as demais abas
 
 1. A barra global controla o período, os hosts, o usuário e o IP nas seis abas. Arraste no minimapa para selecionar o intervalo, use Shift ao arrastar para movê-lo ou ajuste **Início** e **Fim** pelo teclado. **Fuso exibido** muda a apresentação das horas. Para revisar a origem, abra **Visão geral → Reconfigurar interpretação temporal**. Registros RFC 3164 sem ano ficam disponíveis na lista de eventos quando o período inteiro está selecionado.

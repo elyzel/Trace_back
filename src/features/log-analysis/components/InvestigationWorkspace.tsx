@@ -13,6 +13,7 @@ import { CollectionOverview } from './CollectionOverview'
 import { CaseTimeSummary } from './CaseTimeSummary'
 import { DashboardOverview } from './DashboardOverview'
 import { CredentialReuseFindings } from './CredentialReuseFindings'
+import { ExportNoteDialog } from './ExportNoteDialog'
 import { FindingsTable } from './FindingsTable'
 import { EventPanel, InvestigationTimeline } from './InvestigationTimeline'
 import { fitPeriod, PeriodBrush } from './PeriodBrush'
@@ -139,11 +140,13 @@ export function InvestigationWorkspace({ worker, info, pins, ...props }: ReportP
   const [minutes, setMinutes] = useState(10)
   const [pinned, setPinned] = useState(pins.current)
   const [exportError, setExportError] = useState<string | null>(null)
+  const [exportNote, setExportNote] = useState(false)
   const [narrativeOpen, setNarrativeOpen] = useState(false)
   const narrativeTrigger = useRef<HTMLButtonElement>(null)
   const [order, setOrder] = useState(laneOrder)
   const [collapsed, setCollapsed] = useState<EventCategory[]>([])
   const pinnedIds = useMemo(() => new Set(Object.keys(pinned)), [pinned])
+  const exportPinsSnapshot = useMemo(() => Object.values(pinned).map(({ row, note }) => ({ id: row.id, note })), [pinned])
   const lastFocus = useRef<HTMLElement | null>(null)
   const request = useWorkerClient(worker)
   useEffect(() => { if (tab !== 'linha-do-tempo') setNarrativeOpen(false) }, [tab])
@@ -286,6 +289,8 @@ export function InvestigationWorkspace({ worker, info, pins, ...props }: ReportP
               <RotateCcw size={14} aria-hidden="true" />
               <span>Limpar filtros globais</span>
             </button>
+            {tab === 'visao-geral' && view && <button type="button" className="secondary-button !px-3" aria-haspopup="dialog"
+              onClick={() => setExportNote(true)}>Exportar nota de análise</button>}
           </div>
         </div>
         <div className="min-w-0">
@@ -387,6 +392,8 @@ export function InvestigationWorkspace({ worker, info, pins, ...props }: ReportP
           </>}
         </> : !error && <p role="status" className="text-sm text-slate-300">Preparando a investigação…</p>)}
       </div>)}
+      {tab === 'visao-geral' && exportNote && <ExportNoteDialog worker={worker} filters={filters} hosts={info.hosts}
+        zone={zone} pins={exportPinsSnapshot} onClose={() => setExportNote(false)} />}
       {tab === 'linha-do-tempo' && narrativeOpen && <ReportDetailPanel title="Narrativa" onClose={() => {
         setNarrativeOpen(false)
         narrativeTrigger.current?.focus()
