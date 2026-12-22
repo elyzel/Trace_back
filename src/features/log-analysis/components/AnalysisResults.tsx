@@ -1,5 +1,5 @@
 import { FileText, Upload } from 'lucide-react'
-import { useState } from 'react'
+import { useId, useState } from 'react'
 import type { ImportedFile } from '../model/import'
 import type { AnalysisReport } from '../model/log'
 import { defaultDisplayZone, displayTimeZone, type TimeDisplay } from '../model/temporal'
@@ -7,6 +7,7 @@ import { CaseTimeSummary } from './CaseTimeSummary'
 import { DashboardOverview } from './DashboardOverview'
 import { CollectionOverview } from './CollectionOverview'
 import { FindingsTable } from './FindingsTable'
+import { ReportSectionHeader } from './ReportPanels'
 import { formatPeriod, numbers, severity } from './report-format'
 import type { ReportTime } from './temporal-storage'
 
@@ -109,27 +110,49 @@ export function AnalysisSummary({ report, timeZone, onTimeZone, temporal, displa
 }
 
 export function RulesOverview({ coverage }: Pick<AnalysisReport, 'coverage'>) {
+  const headingId = useId()
+  const unevaluated = coverage.filter((rule) => rule.limitation)
+  const evaluated = coverage.filter((rule) => !rule.limitation)
+
+  function list(rules: typeof coverage) {
+    return <ul className="mt-2 divide-y divide-slate-700/80">
+      {rules.map((rule) => (
+        <li key={rule.ruleId} className="py-2 text-sm wrap-anywhere">
+          <span className="font-medium text-white">{rule.title}</span>
+          <span className={`ml-2 ${rule.limitation ? 'text-amber-200' : 'text-teal-200'}`}>
+            {rule.limitation ? 'Não avaliada' : 'Avaliada'}
+          </span>
+          {rule.limitation && <p className="mt-1 text-slate-200">{rule.limitation}</p>}
+          {rule.inputs && <details className="mt-1 text-xs text-slate-300">
+            <summary className="cursor-pointer font-medium text-teal-200">Insumos e contexto</summary>
+            <p className="mt-1">Insumos · {rule.inputs.join(' · ')}</p>
+            {rule.falsePositives && <p className="mt-1">Falsos positivos comuns · {rule.falsePositives}</p>}
+            <p className="mt-1">MITRE ATT&CK · {rule.mitre?.length ? rule.mitre.map(({ technique }) => technique).join(' · ') : 'Sem técnica direta para este sinal'}</p>
+          </details>}
+        </li>
+      ))}
+    </ul>
+  }
+
   return (
-      <section className="import-card rounded-2xl p-4 sm:p-6" aria-labelledby="coverage-title">
-        <h2 id="coverage-title" className="text-lg font-semibold text-white">Cobertura das regras</h2>
-        <ul className="mt-3 divide-y divide-slate-700/80">
-          {coverage.map((rule) => (
-            <li key={rule.ruleId} className="py-2 text-sm">
-              <span className="font-medium text-white">{rule.title}</span>
-              <span className={`ml-2 ${rule.limitation ? 'text-amber-200' : 'text-teal-200'}`}>
-                {rule.limitation ? 'Não avaliada' : 'Avaliada'}
-              </span>
-              {rule.limitation && <p className="mt-1 text-slate-300">{rule.limitation}</p>}
-              {rule.inputs && <details className="mt-1 text-xs text-slate-300">
-                <summary className="cursor-pointer font-medium text-teal-200">Insumos e contexto</summary>
-                <p className="mt-1">Insumos · {rule.inputs.join(' · ')}</p>
-                {rule.falsePositives && <p className="mt-1">Falsos positivos comuns · {rule.falsePositives}</p>}
-                <p className="mt-1">MITRE ATT&CK · {rule.mitre?.length ? rule.mitre.map(({ technique }) => technique).join(' · ') : 'Sem técnica direta para este sinal'}</p>
-              </details>}
-            </li>
-          ))}
-        </ul>
-      </section>
+    <section className="import-card min-w-0 rounded-2xl p-4 sm:p-6" aria-labelledby={headingId}>
+      <ReportSectionHeader id={headingId} title="Cobertura das regras"
+        count={{ value: coverage.length, singular: 'regra', plural: 'regras' }} />
+      {unevaluated.length > 0 && <section aria-labelledby={headingId + '-limitations'}
+        className="mt-3 rounded-xl border border-amber-700/65 bg-amber-950/30 px-3 py-2.5">
+        <h3 id={headingId + '-limitations'} className="text-sm font-semibold text-amber-100">
+          {numbers.format(unevaluated.length)} {unevaluated.length === 1 ? 'regra não avaliada' : 'regras não avaliadas'}
+        </h3>
+        {list(unevaluated)}
+      </section>}
+      {evaluated.length > 0 && <details className="mt-3 rounded-xl border border-slate-700 px-3 py-2.5">
+        <summary className="cursor-pointer text-sm font-semibold text-teal-200">
+          {numbers.format(evaluated.length)} {evaluated.length === 1 ? 'regra avaliada' : 'regras avaliadas'}
+        </summary>
+        {list(evaluated)}
+      </details>}
+      {!coverage.length && <p className="mt-2 text-sm text-slate-300">A avaliação das regras não foi informada neste relatório.</p>}
+    </section>
   )
 }
 

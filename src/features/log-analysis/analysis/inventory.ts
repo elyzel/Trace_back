@@ -200,10 +200,16 @@ export function buildInventory(items: SnapshotItem[], records: EntityRecord[], s
     },
     list(type: InventoryKind | '', search: string, sort: InventorySort, offset: number, end: number) {
       const term = lookupKey(search)
-      const result = inventory.filter((entry) => (!type || entry.kind === type) && (!term || entry.search.includes(term)))
+      const counts = new Map<InventoryKind, number>()
+      const result = inventory.filter((entry) => {
+        if (term && !entry.search.includes(term)) return false
+        counts.set(entry.kind, (counts.get(entry.kind) ?? 0) + 1)
+        return !type || entry.kind === type
+      })
       result.sort((a, b) => comparators[sort](a, b) || a.name.localeCompare(b.name, 'pt-BR'))
       return { total: result.length, items: result.slice(offset, end).map(({ search: _search, ...entry }) => entry),
-        kinds: [...kinds].map((kind) => ({ kind, label: inventoryKinds[kind] })).sort((a, b) => a.label.localeCompare(b.label, 'pt-BR')) }
+        kinds: [...kinds].map((kind) => ({ kind, label: inventoryKinds[kind], count: counts.get(kind) ?? 0 }))
+          .sort((a, b) => a.label.localeCompare(b.label, 'pt-BR')) }
     },
   }
 }

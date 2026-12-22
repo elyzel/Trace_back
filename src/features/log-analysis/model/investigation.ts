@@ -1,7 +1,7 @@
 import type { CollectionStatus } from './collection'
 import type { AnalysisReport, EventCategory, LogEvent } from './log'
 import type { HeatInterval, HeatRow, InventoryRankings, TriageSummary } from './triage'
-import type { BrowsingFilter, BrowsingPage, CasePage, CoverageQuality, EntityHistory, EntityKind, EntityRef, EntitySummary, InventoryKind, InventoryPage, InventorySort, StorageEntry, StorageFilters, StoragePage, StorageType } from './case-evidence'
+import type { BrowsingFilter, BrowsingPage, CasePage, CoverageQuality, EntityHistory, EntityKind, EntityPage, EntityRef, InventoryKind, InventoryPage, InventorySort, StorageEntry, StorageFilters, StoragePage, StorageType } from './case-evidence'
 
 export type Period = readonly [number, number]
 export interface CaseFilters { period: Period | null; hosts: string[]; user: string; ip: string; tactic?: string; entity?: EntityRef }
@@ -79,7 +79,7 @@ export type InvestigationUpdate =
   | { kind: 'browsing'; token: number; viewId: number; page: BrowsingPage | null }
   | { kind: 'storage'; token: number; viewId: number; page: StoragePage | null }
   | { kind: 'storage-device'; token: number; viewId: number; page: CasePage<StorageEntry> | null }
-  | { kind: 'entities'; token: number; viewId: number; page: CasePage<EntitySummary> | null }
+  | { kind: 'entities'; token: number; viewId: number; page: EntityPage | null }
   | { kind: 'entity'; token: number; viewId: number; offset: number; relationOffset: number; history: EntityHistory | null }
   | { kind: 'quality'; token: number; viewId: number; quality: CoverageQuality | null }
   | { kind: 'heatmap'; token: number; viewId: number; offset: number; rows: HeatRow[] }

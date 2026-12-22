@@ -1,7 +1,7 @@
 import { spawn } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { realpathSync, rmSync } from 'node:fs'
-import { mkdir, mkdtemp, readFile, realpath, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readFile, readdir, realpath, writeFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -17,7 +17,36 @@ function localUrl(port) {
   return `http://${host}:${port}/`
 }
 
-async function findRunningUrl() {
+async function buildFingerprint() {
+  const hash = createHash('sha256')
+
+  async function addFile(path) {
+    const bytes = await readFile(join(root, path))
+    hash.update(JSON.stringify([path, bytes.length])).update(bytes)
+  }
+
+  async function addDirectory(path, optional = false) {
+    const entries = await readdir(join(root, path), { withFileTypes: true }).catch((error) => {
+      if (optional && error.code === 'ENOENT') return []
+      throw error
+    })
+    entries.sort((a, b) => (a.name > b.name ? 1 : a.name < b.name ? -1 : 0))
+    for (const entry of entries) {
+      const child = path + '/' + entry.name
+      if (entry.isDirectory()) await addDirectory(child)
+      else if (entry.isFile()) await addFile(child)
+    }
+  }
+
+  for (const path of ['index.html', 'package.json', 'pnpm-lock.yaml', 'tsconfig.json', 'vite.config.ts', 'scripts/start-nexuslog.mjs']) {
+    await addFile(path)
+  }
+  await addDirectory('src')
+  await addDirectory('public', true)
+  return hash.digest('hex')
+}
+
+async function findRunningUrl(fingerprint) {
   const saved = Number(await readFile(portFile, 'utf8').catch(() => ''))
   const ports = Number.isInteger(saved) && saved >= defaultPort && saved <= 65535
     ? new Set([saved, defaultPort]) : [defaultPort]
@@ -25,7 +54,8 @@ async function findRunningUrl() {
     const url = localUrl(port)
     try {
       const response = await fetch(new URL(healthPath, url), { redirect: 'error', signal: AbortSignal.timeout(600) })
-      if (response.status === 204 && response.headers.get('x-nexuslog-launcher') === projectId) return url
+      if (response.status === 204 && response.headers.get('x-nexuslog-launcher') === projectId
+        && response.headers.get('x-traceback-build') === fingerprint) return url
       await response.body?.cancel()
     } catch {
       // A stopped server or an occupied port can both fall through to Vite.
@@ -44,7 +74,7 @@ function openBrowser(url) {
   })
 }
 
-async function startServer() {
+async function startServer(fingerprint) {
   const { build, preview } = await import('vite')
   const cache = dirname(portFile)
   await mkdir(cache, { recursive: true })
@@ -69,7 +99,11 @@ async function startServer() {
       name: 'nexuslog-local-launcher',
       configurePreviewServer({ middlewares }) {
         middlewares.use(healthPath, (_request, response) => {
-          response.writeHead(204, { 'x-nexuslog-launcher': projectId, 'cache-control': 'no-store' })
+          response.writeHead(204, {
+            'x-nexuslog-launcher': projectId,
+            'x-traceback-build': fingerprint,
+            'cache-control': 'no-store',
+          })
           response.end()
         })
       },
@@ -87,8 +121,9 @@ async function startServer() {
 }
 
 try {
-  const running = await findRunningUrl()
-  const url = running ?? await startServer()
+  const fingerprint = await buildFingerprint()
+  const running = await findRunningUrl(fingerprint)
+  const url = running ?? await startServer(fingerprint)
   console.log(`\n  Traceback ${running ? 'já está em execução' : 'iniciado'}.`)
   console.log(`  Local: ${url}`)
   if (!running) console.log('  Mantenha esta janela aberta enquanto usa o Traceback.')

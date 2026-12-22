@@ -1,4 +1,3 @@
-import { Clock, RotateCcw, Settings2 } from 'lucide-react'
 import { useDeferredValue, useEffect, useMemo, useRef, useState, type RefObject } from 'react'
 import { NavRail, openReportSection, reportPanelId, reportSections, reportTabId, useReportSection, type ReportSection } from '../../../app/NavRail'
 import { caseNarrative, type NarrativePin } from '../analysis/narrative'
@@ -15,116 +14,44 @@ import { DashboardOverview } from './DashboardOverview'
 import { CredentialReuseFindings } from './CredentialReuseFindings'
 import { ExportNoteDialog } from './ExportNoteDialog'
 import { FindingsTable } from './FindingsTable'
+import { GlobalCaseFilters } from './GlobalCaseFilters'
 import { EventPanel, InvestigationTimeline } from './InvestigationTimeline'
-import { fitPeriod, PeriodBrush } from './PeriodBrush'
+import { fitPeriod } from './PeriodBrush'
 import { ReportDetailPanel } from './ReportPanels'
 import { useWorkerClient, useWorkerQuery } from './investigation-client'
-import { formatDisplayZoneBadge, formatPeriod, numbers } from './report-format'
+import { formatDisplayZoneBadge, numbers } from './report-format'
 import { timeZoneLabel } from './TimeZoneSelector'
 import { TriageOverview, TriageRankings } from './TriageOverview'
-import { tacticLabel } from '../model/triage'
 
 export type { NarrativePin }
 const displayZones = ['UTC', 'America/Sao_Paulo', ...Intl.supportedValuesOf('timeZone').filter((item) => item !== 'America/Sao_Paulo' && item !== 'UTC')]
 
-function HostFilter({ hosts, selected, onChange }: { hosts: string[]; selected: string[]; onChange: (hosts: string[]) => void }) {
-  const [search, setSearch] = useState('')
-  const [limit, setLimit] = useState(24)
-  const panel = useRef<HTMLDetailsElement>(null)
-  const summary = useRef<HTMLElement>(null)
-  const matches = useMemo(() => hosts.filter((host) => host.toLowerCase().includes(search.trim().toLowerCase())), [hosts, search])
-  return (
-    <details ref={panel} className="relative min-w-0" onKeyDown={(event) => {
-      if (event.key === 'Escape' && panel.current?.open) {
-        event.preventDefault()
-        panel.current.open = false
-        summary.current?.focus()
-      }
-    }}>
-      <summary ref={summary} className="flex min-h-11 cursor-pointer items-center truncate rounded-[0.65rem] border border-[#435772] bg-[#0d1728] px-3 text-sm text-[#f2f6fc] hover:border-teal-300/70 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#9cf1e5]">
-        {selected.length ? `${selected.length} host(s) selecionado(s)` : 'Todos os hosts'}
-      </summary>
-      <div className="time-popover absolute top-full left-0 z-30 mt-1.5 w-64 max-w-[min(16rem,calc(100vw-2rem))] rounded-xl p-3">
-        <label className="block text-xs text-slate-200">Buscar host
-          <input type="text" className="report-field mt-1" value={search} onChange={(event) => { setSearch(event.target.value); setLimit(24) }} />
-        </label>
-        {selected.length > 0 && <button type="button" className="mt-2 text-sm text-teal-200" onClick={() => onChange([])}>Limpar hosts</button>}
-        <div className="mt-2 max-h-48 space-y-2 overflow-auto" role="group" aria-label="Hosts do caso">
-          {matches.slice(0, limit).map((host) => <label key={host} className="flex items-center gap-2 break-all text-sm text-slate-200">
-            <input type="checkbox" className="accent-teal-300" checked={selected.includes(host)}
-              onChange={(event) => onChange(event.target.checked ? [...selected, host] : selected.filter((item) => item !== host))} />
-            {host}
-          </label>)}
-          {!matches.length && <p className="text-sm text-slate-300">Nenhum host identificado.</p>}
-          {matches.length > limit && <button type="button" className="text-sm text-teal-200" onClick={() => setLimit(limit + 24)}>Mostrar mais hosts</button>}
-        </div>
-      </div>
-    </details>
-  )
+function TimeConfigContent({ zone, temporal, onZoneChange, onReconfigure, localTimestampCount, close }: {
+  zone: string; temporal?: ReportProps['temporal']; onZoneChange: (choice: string) => void
+  onReconfigure?: () => void; localTimestampCount: number; close: () => void
+}) {
+  return <div className="space-y-3">
+    <div className="flex items-center justify-between gap-2">
+      <h2 className="text-sm font-semibold text-white">Configuração temporal</h2>
+      <button type="button" className="global-filters__option rounded text-xs text-teal-200 hover:bg-slate-800" onClick={close}>Fechar</button>
+    </div>
+    <label className="block text-xs font-medium text-slate-200">
+      Fuso de exibição
+      <select className="report-field mt-1.5" aria-label="Fuso exibido" value={zone} onChange={(event) => onZoneChange(event.target.value)}>
+        {temporal && <option value="source">Fuso de cada evento</option>}
+        {zone !== 'source' && !displayZones.includes(zone) && <option value={zone}>{zone}</option>}
+        {displayZones.map((item) => <option key={item} value={item}>{item === 'UTC' ? 'Exibição em UTC' : item === 'America/Sao_Paulo' ? 'Exibição em Brasília' : item}</option>)}
+      </select>
+    </label>
+    {zone === 'source' && <p className="text-xs text-slate-300">Eventos individuais mostram o fuso da origem. Gráficos, intervalos e filtros agregados continuam em UTC.</p>}
+    {temporal
+      ? <CaseTimeSummary time={temporal} compact onReconfigure={onReconfigure ? () => { close(); onReconfigure() } : undefined} />
+      : localTimestampCount > 0 && <p className="border-t border-slate-700 pt-2 text-xs text-slate-300">
+        {numbers.format(localTimestampCount)} registros sem fuso no arquivo. Ajuste o fuso de origem em Resumo na Visão geral.
+      </p>}
+  </div>
 }
 
-function TimeConfigPanel({ zone, badge, temporal, onZoneChange, onReconfigure, localTimestampCount }: {
-  zone: string; badge: string; temporal?: ReportProps['temporal']; onZoneChange: (choice: string) => void
-  onReconfigure?: () => void; localTimestampCount: number
-}) {
-  const [open, setOpen] = useState(false)
-  const container = useRef<HTMLDivElement>(null)
-  const trigger = useRef<HTMLButtonElement>(null)
-  useEffect(() => {
-    if (!open) return
-    function handleOutside(event: MouseEvent) {
-      if (container.current && !container.current.contains(event.target as Node)) setOpen(false)
-    }
-    document.addEventListener('mousedown', handleOutside)
-    return () => document.removeEventListener('mousedown', handleOutside)
-  }, [open])
-  return (
-    <div ref={container} className="relative min-w-0" onKeyDown={(event) => {
-      if (event.key === 'Escape' && open) {
-        event.preventDefault()
-        setOpen(false)
-        trigger.current?.focus()
-      }
-    }}>
-      <button ref={trigger} type="button" aria-expanded={open} aria-controls="case-time-popover"
-        aria-label={`Configuração temporal, fuso exibido: ${badge}`}
-        className={`flex min-h-11 w-full cursor-pointer items-center justify-center gap-1.5 rounded-[0.65rem] border px-3 text-sm font-medium whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#9cf1e5] ${open
-          ? 'border-teal-300 bg-[#163038] text-[#8cebdc]' : 'border-[#435772] bg-[#0d1728] text-[#f2f6fc] hover:border-teal-300/70'}`}
-        onClick={() => setOpen((current) => !current)}>
-        <Clock size={15} className="shrink-0 text-teal-200" aria-hidden="true" />
-        <span className="truncate">{badge}</span>
-        <Settings2 size={14} className="shrink-0 text-slate-300" aria-hidden="true" />
-      </button>
-      {open && (
-        <div id="case-time-popover" role="region" aria-label="Configuração temporal e fuso de exibição"
-          className="time-popover absolute top-full right-0 z-30 mt-1.5 max-h-[min(75dvh,38rem)] w-80 max-w-[min(22rem,calc(100vw-2rem))] space-y-3 overflow-auto rounded-xl p-4">
-          <div className="flex items-center justify-between gap-2">
-            <h2 className="text-sm font-semibold text-white">Configuração temporal</h2>
-            <button type="button" className="rounded px-2 py-1 text-xs text-teal-200 hover:bg-slate-800" onClick={() => { setOpen(false); trigger.current?.focus() }}>Fechar</button>
-          </div>
-          <label className="block text-xs font-medium text-slate-200">
-            Fuso de exibição
-            <select className="report-field mt-1.5" aria-label="Fuso exibido" value={zone} onChange={(event) => onZoneChange(event.target.value)}>
-              {temporal && <option value="source">Fuso de cada evento</option>}
-              {zone !== 'source' && !displayZones.includes(zone) && <option value={zone}>{zone}</option>}
-              {displayZones.map((item) => <option key={item} value={item}>{item === 'UTC' ? 'Exibição em UTC' : item === 'America/Sao_Paulo' ? 'Exibição em Brasília' : item}</option>)}
-            </select>
-          </label>
-          {zone === 'source' && (
-            <p className="text-xs text-slate-300">Eventos individuais mostram o fuso da origem. Gráficos, intervalos e filtros agregados continuam em UTC.</p>
-          )}
-          {temporal
-            ? <CaseTimeSummary time={temporal} compact onReconfigure={onReconfigure ? () => { setOpen(false); onReconfigure() } : undefined} />
-            : localTimestampCount > 0 && (
-              <p className="border-t border-slate-700 pt-2 text-xs text-slate-300">
-                {numbers.format(localTimestampCount)} registros sem fuso no arquivo. Ajuste o fuso de origem em Resumo na Visão geral.
-              </p>
-            )}
-        </div>
-      )}
-    </div>
-  )
-}
 
 export function InvestigationWorkspace({ worker, info, pins, ...props }: ReportProps & {
   worker: Worker; info: InvestigationInfo; pins: RefObject<Record<string, NarrativePin>>
@@ -175,11 +102,9 @@ export function InvestigationWorkspace({ worker, info, pins, ...props }: ReportP
   const allSources = report.collection?.sources ?? info.sources
   const sources = useMemo(() => view?.sourceIndexes.map((index) => allSources[index]) ?? [], [view, allSources])
   const summary = useMemo(() => view ? { ...report, start: view.start, end: view.end, eventCount: view.eventCount } : report, [view, report])
-  const hasActiveFilters = !!(filters.period || filters.hosts.length || filters.user || filters.ip || filters.tactic || filters.entity)
   const hasNonPeriodFilters = !!(filters.hosts.length || filters.user || filters.ip || filters.tactic || filters.entity)
   const overviewTimeline = hasNonPeriodFilters && view ? view.timeline : report.timeline
   const overviewHasChart = tab === 'visao-geral' && !!info.period && overviewTimeline.buckets.length > 0
-  const displayPeriod = filters.period ?? info.period
   const zoneBadge = useMemo(() => {
     const city = zone === 'UTC' || zone === 'source' ? zone : timeZoneLabel(zone).split(',')[0]
     const refStart = filters.period?.[0] ?? view?.start ?? report.start ?? info.period?.[0]
@@ -261,77 +186,19 @@ export function InvestigationWorkspace({ worker, info, pins, ...props }: ReportP
 
   return (
     <div className="mx-auto w-full max-w-[1600px] space-y-4">
-      <NavRail active={tab} findings={report.findings.length} onImport={props.onImportAnother} />
+      <NavRail active={tab} findings={report.findings.length} onImport={props.onImportAnother}
+        exportNoteReady={!!view} onExportNote={() => setExportNote(true)} />
       <div className="report-workspace-header"><ReportHeader {...props} showFile={false} /></div>
-      <div className="filter-bar z-20 space-y-2 rounded-xl p-2.5 sm:px-3.5 sm:py-2.5 md:sticky md:top-0" role="region" aria-label="Filtros globais do caso">
-        <div className="grid min-w-0 items-center gap-2 lg:grid-cols-[minmax(8rem,1fr)_auto]">
-          <p title={file.name} className="min-w-0 truncate text-xs text-slate-300">
-            Caso <span className="font-semibold text-white" dir="auto">{file.name}</span>
-          </p>
-          <div className="grid min-w-0 grid-cols-1 gap-2 sm:grid-cols-2 lg:flex lg:flex-wrap lg:items-center">
-            <div className="min-w-0 lg:w-44">
-              <HostFilter hosts={info.hosts} selected={filters.hosts} onChange={(hosts) => setFilters((current) => ({ ...current, hosts }))} />
-            </div>
-            <input aria-label="Filtrar por usuário" type="text" placeholder="Usuário ou SID" className="report-field lg:w-40" value={filters.user}
-              onChange={(event) => setFilters((current) => ({ ...current, user: event.target.value }))} />
-            <input aria-label="Filtrar por IP" type="text" placeholder="Endereço IP" className="report-field lg:w-36" value={filters.ip}
-              onChange={(event) => setFilters((current) => ({ ...current, ip: event.target.value }))} />
-            <TimeConfigPanel zone={zone} badge={zoneBadge} temporal={props.temporal} localTimestampCount={report.localTimestampCount}
-              onReconfigure={props.onReconfigure}
-              onZoneChange={(choice) => {
-                if (props.temporal) props.onDisplayZone?.({ mode: choice === 'source' ? 'origin' : choice === 'UTC' ? 'utc' : 'custom',
-                  zone: choice === 'source' ? 'UTC' : choice })
-                else setFallbackZone(choice)
-              }} />
-            <button type="button" className="secondary-button !px-3 disabled:opacity-40"
-              disabled={!hasActiveFilters}
-              onClick={() => setFilters(emptyFilters)}>
-              <RotateCcw size={14} aria-hidden="true" />
-              <span>Limpar filtros globais</span>
-            </button>
-            {tab === 'visao-geral' && view && <button type="button" className="secondary-button !px-3" aria-haspopup="dialog"
-              onClick={() => setExportNote(true)}>Exportar nota de análise</button>}
-          </div>
-        </div>
-        <div className="min-w-0">
-          {!info.period
-            ? <p className="text-xs text-slate-300">Período indisponível. A lista inclui registros sem horário UTC.</p>
-            : overviewHasChart
-              ? <div className="flex flex-wrap items-center gap-2 text-xs">
-                  <button type="button"
-                    className={`rounded-full border px-2.5 py-1 font-medium transition-colors ${filters.period
-                      ? 'border-teal-300 bg-[#163038] text-[#8cebdc]' : 'border-[#435772] bg-[#0d1728] text-slate-200 hover:border-teal-300/70'}`}
-                    onClick={() => {
-                      const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
-                      document.getElementById('timeline-title')?.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'center' })
-                    }}>
-                    Período · {displayPeriod ? formatPeriod(displayPeriod[0], displayPeriod[1], zone) : 'Todo o caso'}
-                  </button>
-                  {filters.period && (
-                    <button type="button" aria-label="Remover filtro de período"
-                      className="rounded-full border border-teal-500 bg-teal-950 px-2.5 py-1 text-xs text-teal-100"
-                      onClick={() => setPeriod(null)}>
-                      Limpar período ×
-                    </button>
-                  )}
-                </div>
-              : <PeriodBrush full={info.period} selected={filters.period} buckets={report.timeline.buckets} zone={zone} onPeriod={setPeriod} />}
-        </div>
-        {(filters.tactic || filters.entity) && (
-          <div className="flex flex-wrap gap-2">
-            {filters.tactic && <button type="button" aria-label="Remover filtro MITRE"
-              className="rounded-full border border-teal-500 bg-teal-950 px-2.5 py-0.5 text-xs text-teal-100"
-              onClick={() => setFilters((current) => ({ ...current, tactic: undefined }))}>
-              MITRE · {tacticLabel(filters.tactic)} ×
-            </button>}
-            {filters.entity && <button type="button" aria-label="Remover filtro de entidade"
-              className="max-w-full truncate rounded-full border border-teal-500 bg-teal-950 px-2.5 py-0.5 text-xs text-teal-100"
-              title={filters.entity.label} onClick={() => setFilters((current) => ({ ...current, entity: undefined }))}>
-              Entidade · {filters.entity.label} ×
-            </button>}
-          </div>
-        )}
-      </div>
+      <GlobalCaseFilters name={file.name} hosts={info.hosts} filters={filters} setFilters={setFilters} period={info.period}
+        buckets={report.timeline.buckets} zone={zone} zoneBadge={zoneBadge} showHistory={!overviewHasChart}
+        users={report.rankings.users.items.map(({ value }) => value)} ips={report.rankings.ips.items.map(({ value }) => value)}
+        renderTime={(close) => <TimeConfigContent zone={zone} temporal={props.temporal} localTimestampCount={report.localTimestampCount}
+          onReconfigure={props.onReconfigure} close={close} onZoneChange={(choice) => {
+            if (props.temporal) props.onDisplayZone?.({ mode: choice === 'source' ? 'origin' : choice === 'UTC' ? 'utc' : 'custom',
+              zone: choice === 'source' ? 'UTC' : choice })
+            else setFallbackZone(choice)
+          }} />} />
+
       {(filters.user || filters.entity?.kind === 'user') && ['inventario', 'navegacao', 'entidades'].includes(tab)
         && <p className="text-sm text-slate-300">Esta seção mostra dados de todos os usuários dos hosts selecionados.</p>}
       <p aria-live="polite" aria-atomic="true" className="sr-only">Seção aberta · {reportSections.find(({ id }) => id === tab)?.label}</p>
@@ -382,17 +249,16 @@ export function InvestigationWorkspace({ worker, info, pins, ...props }: ReportP
             onSequence={(finding: Finding) => openSequence(report.findings.indexOf(finding))} />
           </>}
           {id === 'inventario' && <InventoryTab request={request} viewId={viewId} zone={zone} onEvent={openEvent} />}
-          {id === 'cobertura' && <>
-            {sources.length > 0
-              ? <CollectionOverview collection={{ collectedAt: report.collection?.collectedAt ?? null, snapshots: [], sources }} zone={zone}
-                counts={view.sourceCounts} itemCount={view.snapshotCount} period={view.period} />
-              : <p className="text-sm text-slate-300">Nenhuma fonte identificada para os hosts selecionados.</p>}
-            <QualityTab request={request} viewId={viewId} onEvent={openEvent} />
-            <RulesOverview coverage={report.coverage} />
-          </>}
+          {id === 'cobertura' && <CollectionOverview
+            collection={{ ...report.collection, collectedAt: report.collection?.collectedAt ?? null, snapshots: [], sources }}
+            zone={zone} counts={view.sourceCounts} itemCount={view.snapshotCount} period={view.period}
+            beforeSources={<>
+              <RulesOverview coverage={report.coverage} />
+              <QualityTab request={request} viewId={viewId} onEvent={openEvent} />
+            </>} />}
         </> : !error && <p role="status" className="text-sm text-slate-300">Preparando a investigação…</p>)}
       </div>)}
-      {tab === 'visao-geral' && exportNote && <ExportNoteDialog worker={worker} filters={filters} hosts={info.hosts}
+      {exportNote && <ExportNoteDialog worker={worker} filters={filters} hosts={info.hosts}
         zone={zone} pins={exportPinsSnapshot} onClose={() => setExportNote(false)} />}
       {tab === 'linha-do-tempo' && narrativeOpen && <ReportDetailPanel title="Narrativa" onClose={() => {
         setNarrativeOpen(false)

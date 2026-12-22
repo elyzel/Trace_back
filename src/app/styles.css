@@ -44,7 +44,7 @@
   align-items: center;
   gap: 6px;
   margin: 0;
-  overflow-y: auto;
+  overflow: hidden;
   padding: 14px 6px;
   border-inline-end: 1px solid var(--report-rail-border);
   background: var(--report-rail-bg);
@@ -52,13 +52,19 @@
 
 .report-rail__tabs {
   display: flex;
+  flex: 1;
+  min-height: 0;
+  width: 100%;
   flex-direction: column;
   align-items: center;
   gap: inherit;
+  overflow: hidden auto;
+  scrollbar-width: none;
 }
 
 .report-rail__tab,
 .report-rail__logo,
+.report-rail__export,
 .report-rail__import {
   display: flex;
   flex: none;
@@ -107,7 +113,28 @@
 .report-rail__import {
   width: 48px;
   height: 48px;
-  margin-block-start: auto;
+}
+
+.report-rail__export {
+  width: var(--report-tab-width);
+  min-height: 48px;
+  flex-direction: column;
+  gap: 2px;
+  background: #8cebdc;
+  color: #0b2528;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.2;
+  text-align: center;
+}
+
+.report-rail__export:hover:not(:disabled) {
+  background: #b1f8ed;
+}
+
+.report-rail__export:disabled {
+  opacity: .45;
+  cursor: default;
 }
 
 .report-rail__tab:hover,
@@ -119,9 +146,14 @@
 
 .report-rail .report-rail__tab:focus-visible,
 .report-rail .report-rail__logo:focus-visible,
+.report-rail .report-rail__export:focus-visible,
 .report-rail .report-rail__import:focus-visible {
   outline: 2px solid var(--report-rail-active);
   outline-offset: 2px;
+}
+
+.report-rail .report-rail__tab:focus-visible {
+  outline-offset: -3px;
 }
 
 .report-rail__tab[aria-selected="true"] {
@@ -132,7 +164,7 @@
 .report-rail__tab[aria-selected="true"]::before {
   position: absolute;
   inset-block: 12px;
-  inset-inline-start: calc((var(--report-tab-width) - var(--report-rail-width) + 1px) / 2);
+  inset-inline-start: 0;
   width: 3px;
   border-radius: 0 3px 3px 0;
   background: var(--report-rail-active);
@@ -167,9 +199,10 @@
 
   .report-rail {
     inset: auto 0 0;
-    display: block;
+    flex-direction: row;
+    gap: 0;
     width: auto;
-    overflow: auto hidden;
+    overflow: hidden;
     padding: 0 env(safe-area-inset-right, 0px) var(--report-bottom-inset) env(safe-area-inset-left, 0px);
     border-block-start: 1px solid var(--report-rail-border);
     border-inline-end: 0;
@@ -177,9 +210,17 @@
 
   .report-rail__tabs {
     display: grid;
+    flex: 1;
+    min-width: 0;
     grid-auto-flow: column;
     grid-auto-columns: minmax(44px, 1fr);
     gap: 0;
+    overflow: auto hidden;
+  }
+
+  .report-rail__export {
+    width: 56px;
+    margin-inline: 4px;
   }
 
   .report-rail__tab {
@@ -187,10 +228,6 @@
     height: auto;
     min-height: var(--report-bottom-height);
     padding-inline: 2px;
-  }
-
-  .report-rail .report-rail__tab:focus-visible {
-    outline-offset: -3px;
   }
 
   .report-rail__tab[aria-selected="true"]::before {
@@ -444,6 +481,181 @@ button:focus-visible {
   box-shadow: 0 12px 32px rgba(4, 8, 19, .45);
 }
 
+.global-filters {
+  padding: 6px 10px;
+}
+
+.global-filters__items {
+  display: flex;
+  min-width: 0;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.global-filters__case {
+  display: flex;
+  min-width: 9rem;
+  flex: 1 1 11rem;
+  align-items: center;
+  gap: 5px;
+}
+
+.global-filters__case-name {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  color: #f2f6fc;
+  font-size: 0.8rem;
+  font-weight: 650;
+}
+
+.global-filters__control {
+  position: relative;
+  min-width: 0;
+  max-width: min(100%, 12rem);
+}
+
+.global-filters__control--wide {
+  max-width: min(100%, 29rem);
+}
+
+.global-filters__chip {
+  display: flex;
+  min-height: 44px;
+  align-items: stretch;
+  border: 1px solid #435772;
+  border-radius: 10px;
+  background: #0d1728;
+  color: #f2f6fc;
+}
+
+.global-filters__chip[data-active='true'] {
+  border-color: #5eead4;
+  background: #163038;
+  color: #a4f9ea;
+}
+
+.global-filters__chip button,
+.global-filters__copy,
+.global-filters__option {
+  display: flex;
+  min-width: 0;
+  min-height: 44px;
+  align-items: center;
+  gap: 5px;
+  padding-inline: 9px;
+  font-size: 0.8rem;
+  cursor: pointer;
+}
+
+.global-filters__chip > button:first-child {
+  flex: 1;
+  border-radius: inherit;
+  white-space: nowrap;
+}
+
+.global-filters__chip button:hover,
+.global-filters__copy:hover,
+.global-filters__option:hover {
+  background: #8cebdc1a;
+}
+
+.global-filters__chip .global-filters__remove,
+.global-filters__copy {
+  width: 44px;
+  flex: none;
+  justify-content: center;
+  padding: 0;
+}
+
+.global-filters__chip .global-filters__remove {
+  border-inline-start: 1px solid #5eead45c;
+  border-start-end-radius: 9px;
+  border-end-end-radius: 9px;
+}
+
+.global-filters__copy {
+  border-radius: 8px;
+  color: #8cebdc;
+}
+
+.global-filters .global-filters__clear {
+  min-width: 0;
+  margin-inline-start: auto;
+  padding-inline: 9px;
+  font-size: 0.8rem;
+}
+
+.global-filters__extra {
+  max-width: 100%;
+}
+
+.global-filters__popover {
+  position: absolute;
+  z-index: 2;
+  top: calc(100% + 6px);
+  width: min(18rem, calc(100vw - 2rem));
+  max-height: min(65dvh, 32rem);
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+
+.global-filters__popover--wide {
+  width: min(28rem, calc(100vw - 2rem));
+}
+
+.global-filters__option {
+  border-radius: 8px;
+  overflow-wrap: anywhere;
+}
+
+.global-filters :is(button, input, select, summary):focus-visible {
+  outline: 2px solid #9cf1e5;
+  outline-offset: 2px;
+}
+
+.global-filter-drawer {
+  position: fixed;
+  inset: auto 0 0;
+  width: 100%;
+  max-width: none;
+  max-height: min(85dvh, 42rem);
+  margin: 0;
+  padding: 12px max(12px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+  overflow: auto;
+  overscroll-behavior: contain;
+  border: 1px solid #304054;
+  border-radius: 16px 16px 0 0;
+  background: #121c2b;
+}
+
+.global-filter-drawer::backdrop {
+  background: #040813c4;
+}
+
+.global-filter-drawer .global-filters__items {
+  flex-direction: column;
+  flex-wrap: nowrap;
+  align-items: stretch;
+  margin-top: 6px;
+}
+
+.global-filter-drawer .global-filters__case {
+  min-width: 0;
+  flex-basis: auto;
+}
+
+.global-filter-drawer .global-filters__control {
+  max-width: none;
+}
+
+.global-filter-drawer .global-filters__popover {
+  position: static;
+  width: 100%;
+  margin-top: 4px;
+}
+
 .time-popover {
   border: 1px solid #304054;
   background: #121c2b;
@@ -484,6 +696,7 @@ button:focus-visible {
   .secondary-button,
   .report-rail__tab,
   .report-rail__logo,
+  .report-rail__export,
   .report-rail__import {
     transition: none;
   }

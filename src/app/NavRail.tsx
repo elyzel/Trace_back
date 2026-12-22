@@ -1,4 +1,4 @@
-import { Activity, Globe, HardDrive, Layers, LayoutGrid, Search, Target, Upload, Users, type LucideIcon } from 'lucide-react'
+import { Activity, FileDown, Globe, HardDrive, Layers, LayoutGrid, Search, Target, Upload, Users, type LucideIcon } from 'lucide-react'
 import { useState, useSyncExternalStore, type KeyboardEvent } from 'react'
 
 export const reportSections = [
@@ -45,7 +45,9 @@ function subscribeToOrientation(callback: () => void) {
 
 const isHorizontal = () => window.matchMedia?.(narrowScreen).matches ?? false
 
-export function NavRail({ active, findings, onImport }: { active: ReportSection; findings: number; onImport: () => void }) {
+export function NavRail({ active, findings, onImport, onExportNote, exportNoteReady }: {
+  active: ReportSection; findings: number; onImport: () => void; onExportNote: () => void; exportNoteReady: boolean
+}) {
   const [focused, setFocused] = useState<ReportSection | null>(null)
   const horizontal = useSyncExternalStore(subscribeToOrientation, isHorizontal, () => false)
 
@@ -82,6 +84,11 @@ export function NavRail({ active, findings, onImport }: { active: ReportSection;
           )
         })}
       </div>
+      <button className="report-rail__export" type="button" aria-label="Exportar nota de análise" title="Exportar nota de análise"
+        aria-haspopup="dialog" disabled={!exportNoteReady} onClick={onExportNote}>
+        <FileDown size={21} strokeWidth={1.9} aria-hidden="true" />
+        <span aria-hidden="true">Exportar nota</span>
+      </button>
       <button className="report-rail__import" type="button" aria-label="Importar outro arquivo" onClick={onImport}>
         <Upload size={20} strokeWidth={1.8} aria-hidden="true" />
       </button>

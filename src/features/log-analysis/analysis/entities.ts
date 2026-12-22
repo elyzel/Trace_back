@@ -161,7 +161,13 @@ export function indexEntities(records: EntityRecord[], snapshots: SnapshotItem[]
       }
       const term = lookupKey(search)
       const matches = term ? list.filter(({ label, key }) => lookupKey(label).includes(term) || key.includes(term)) : list
-      return { total: matches.length, items: matches.slice(offset, end) }
+      const origins = { events: 0, inventory: 0, both: 0 }
+      for (const entry of matches) {
+        if (entry.count && entry.inventoryCount) origins.both++
+        else if (entry.count) origins.events++
+        else if (entry.inventoryCount) origins.inventory++
+      }
+      return { total: matches.length, items: matches.slice(offset, end), origins }
     },
     history(ref: EntityRef, offset: number, end: number, relationOffset: number, inventoryOffset = 0) {
       const entry = byType[ref.kind].get(ref.key)

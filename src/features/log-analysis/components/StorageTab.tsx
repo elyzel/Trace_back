@@ -1,6 +1,7 @@
-import { Fragment, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
+import { Fragment, useDeferredValue, useMemo, useRef, useState } from 'react'
 import type { StorageEntry, StorageFilters, StoragePage, StorageType } from '../model/case-evidence'
-import { Pagination, QueryState, pageSize } from './CaseEvidenceTabs'
+import { Pagination, QueryState, pageSize, tableRegion } from './CaseEvidenceTabs'
+import { ReportDetailPanel, ReportSectionHeader } from './ReportPanels'
 import { useWorkerQuery, type QueryWorker } from './investigation-client'
 import { formatTime, numbers } from './report-format'
 
@@ -27,13 +28,19 @@ function StorageTable({ type, page, loading, error, offset, zone, onPage, onDevi
   onPage: (offset: number) => void; onDevice: (entry: StorageEntry) => void; onEvent: StorageProps['onEvent']
 }) {
   const history = type === 'history'
-  return <section className="mt-5" aria-label={labels[type]}>
-    <h3 className="font-semibold text-white">{labels[type]}</h3>
+  const headingId = 'storage-section-' + type
+  return <section className="mt-5 min-w-0" aria-labelledby={headingId}>
+    <ReportSectionHeader id={headingId} title={labels[type]} as="h3"
+      count={page ? { value: page.total, singular: 'registro', plural: 'registros' } : undefined} />
     <QueryState loading={loading} error={error} empty={page?.total === 0 ? 'Nenhum registro corresponde aos filtros.' : undefined} />
     {page && page.total > 0 && <>
-      <div className="mt-2 overflow-x-auto rounded-lg border border-slate-700 focus-visible:outline-teal-300"
+      {history && <p className="mt-2 text-xs text-slate-300 tabular-nums">
+        {numbers.format(page.total - page.undated)} com data · {numbers.format(page.undated)} sem data
+      </p>}
+      <div className={tableRegion}
         role="region" tabIndex={0} aria-label={'Tabela de ' + labels[type].toLocaleLowerCase('pt-BR')}>
         <table className="w-full min-w-[38rem] text-left text-sm">
+          <caption className="sr-only">{labels[type]} no recorte</caption>
           <thead className="bg-slate-900 text-slate-200"><tr>
             <th scope="col" className="p-3">Unidade</th>
             <th scope="col" className="p-3">Host</th>
@@ -44,12 +51,13 @@ function StorageTable({ type, page, loading, error, offset, zone, onPage, onDevi
             {page.items.map((entry, index) => {
               const { item } = entry
               const { fields } = item
-              const undated = history && !item.observedAt
+              const undated = !item.observedAt
+              const startsGroup = index === 0 || (!page.items[index - 1].item.observedAt) !== undated
               return <Fragment key={entry.id}>
-                {undated && (index === 0 || page.items[index - 1].item.observedAt) && <tr className="bg-slate-900">
-                  <td colSpan={4} className="p-3 text-xs font-semibold text-slate-200">Registros sem data</td>
+                {history && startsGroup && <tr className="bg-slate-900">
+                  <td colSpan={4} className="px-3 py-2 text-xs font-semibold text-slate-200">{undated ? 'Registros sem data' : 'Registros com data'}</td>
                 </tr>}
-                <tr className="align-top">
+                <tr className="align-top hover:bg-slate-900/50">
                   <th scope="row" className="max-w-64 p-3">
                     <button type="button" className={deviceLink} onClick={() => onDevice(entry)}>{entry.name}</button>
                     {fields.IsRemovable === true && <p className="text-xs font-normal text-slate-300">Removível</p>}
@@ -75,14 +83,13 @@ function StorageTable({ type, page, loading, error, offset, zone, onPage, onDevi
                       {fields.IsHidden === true && ' · Oculta'}
                     </p>}
                   </>}</td>
-                  <td className="p-3">{undated ? 'Sem data' : formatTime(history ? item.observedAt ?? null : item.collectedAt, zone)}</td>
+                  <td className="p-3 tabular-nums">{history && undated ? 'Sem data' : formatTime(history ? item.observedAt ?? null : item.collectedAt, zone)}</td>
                 </tr>
               </Fragment>
             })}
           </tbody>
         </table>
       </div>
-      <p className="mt-2 text-xs text-slate-300" aria-live="polite">{numbers.format(page.total)} {page.total === 1 ? 'registro' : 'registros'}</p>
       <Pagination label={'Paginação · ' + labels[type]} offset={offset} total={page.total} onPage={onPage} />
     </>}
   </section>
@@ -92,18 +99,15 @@ function StorageDetail({ entry, active, request, viewId, zone, onEvent, onBack }
   entry: StorageEntry; active: boolean; onBack: () => void
 }) {
   const [page, setPage] = useState({ viewId, offset: 0 })
-  const heading = useRef<HTMLHeadingElement>(null)
   const offset = page.viewId === viewId ? page.offset : 0
   const command = useMemo(() => active
     ? ({ kind: 'storage-device', viewId, id: entry.id, offset, limit: pageSize }) as const
     : null, [active, viewId, entry.id, offset])
   const { result, error, loading } = useWorkerQuery(request, command)
   const data = !loading && result?.viewId === viewId ? result.page : null
-  useEffect(() => { if (active) heading.current?.focus() }, [active])
-  return <div className="mt-3">
-    <button type="button" className={deviceLink + ' text-sm'} onClick={onBack}>Voltar à lista de armazenamento</button>
-    <h3 className="mt-3 text-lg font-semibold text-white [overflow-wrap:anywhere]" ref={heading} tabIndex={-1}>{entry.name}</h3>
-    <p className="text-sm text-slate-300">{entry.item.host ?? 'Host desconhecido'}</p>
+  if (!active) return null
+  return <ReportDetailPanel title={entry.name} onClose={onBack} closeLabel="Voltar à lista de armazenamento">
+    <p className="mt-3 text-sm text-slate-300 wrap-anywhere">{entry.item.host ?? 'Host desconhecido'}</p>
     <QueryState loading={loading} error={error} empty={data?.total === 0 ? 'Nenhuma observação no recorte atual.' : undefined} />
     {!!data?.items.length && <>
       <ul className="mt-3 divide-y divide-slate-700 rounded-lg border border-slate-700">
@@ -131,7 +135,7 @@ function StorageDetail({ entry, active, request, viewId, zone, onEvent, onBack }
       <Pagination label="Paginação das observações do dispositivo" offset={offset} total={data.total}
         onPage={(next) => setPage({ viewId, offset: next })} />
     </>}
-  </div>
+  </ReportDetailPanel>
 }
 
 export function StorageTab({ active, request, viewId, zone, onEvent }: StorageProps & { active: boolean }) {
@@ -143,9 +147,10 @@ export function StorageTab({ active, request, viewId, zone, onEvent }: StoragePr
   const deferred = useDeferredValue(filters)
   const offsets = viewId === pages.viewId && deferred === filters ? pages.offsets : emptyOffsets
   const primaryType = history ? 'history' : 'disk'
+  const primaryOffset = offsets[primaryType]
   const primary = useMemo(() => active && !device
-    ? ({ kind: 'storage', viewId, type: primaryType, filters: deferred, offset: offsets[primaryType], limit: pageSize }) as const
-    : null, [active, device, viewId, primaryType, deferred, offsets])
+    ? ({ kind: 'storage', viewId, type: primaryType, filters: deferred, offset: primaryOffset, limit: pageSize }) as const
+    : null, [active, device, viewId, primaryType, deferred, primaryOffset])
   const volumes = useMemo(() => active && !device && !history
     ? ({ kind: 'storage', viewId, type: 'volume', filters: deferred, offset: offsets.volume, limit: pageSize }) as const
     : null, [active, device, history, viewId, deferred, offsets.volume])
@@ -156,19 +161,23 @@ export function StorageTab({ active, request, viewId, zone, onEvent }: StoragePr
   const volumeQuery = useWorkerQuery(request, volumes)
   const partitionQuery = useWorkerQuery(request, partitions)
   const facets = query.result?.viewId === viewId ? query.result.page : null
+  const pageFor = (response: typeof query) => !response.loading && response.result?.viewId === viewId ? response.result.page : null
+  const visiblePages = history ? [pageFor(query)] : [pageFor(query), pageFor(volumeQuery), pageFor(partitionQuery)]
+  const total = visiblePages.every((page) => page !== null) ? visiblePages.reduce((sum, page) => sum + (page?.total ?? 0), 0) : null
   const changeFilter = (key: keyof StorageFilters, value: string) => {
     setFilters((current) => ({ ...current, [key]: value }))
     setPages({ viewId, offsets: emptyOffsets })
   }
 
   function renderTable(type: StorageType, response: typeof query) {
-    const page = !response.loading && response.result?.viewId === viewId ? response.result.page : null
+    const page = pageFor(response)
     return <StorageTable type={type} page={page} loading={response.loading} error={response.error} offset={offsets[type]}
       zone={zone} onPage={(offset) => setPages({ viewId, offsets: { ...offsets, [type]: offset } })} onDevice={setDevice} onEvent={onEvent} />
   }
 
   return <section className="import-card min-w-0 rounded-2xl p-4 sm:p-5" aria-labelledby="storage-title">
-    <h2 id="storage-title" ref={heading} tabIndex={-1} className="text-lg font-semibold text-white">Armazenamento</h2>
+    <ReportSectionHeader id="storage-title" title="Armazenamento" headingRef={heading}
+      count={!device && total !== null ? { value: total, singular: 'registro', plural: 'registros' } : undefined} />
     {device ? <StorageDetail key={device.id} active={active} entry={device} request={request} viewId={viewId} zone={zone}
       onEvent={onEvent} onBack={() => { setDevice(null); heading.current?.focus() }} /> : <>
       <div className="mt-3 flex flex-wrap gap-2" role="group" aria-label="Visão de armazenamento">
@@ -196,7 +205,7 @@ export function StorageTab({ active, request, viewId, zone, onEvent }: StoragePr
       </div>
       {renderTable(primaryType, query)}
       {!history && renderTable('volume', volumeQuery)}
-      {!history && (partitionQuery.result?.page?.total || partitionQuery.error) ? renderTable('partition', partitionQuery) : null}
+      {!history && renderTable('partition', partitionQuery)}
     </>}
   </section>
 }

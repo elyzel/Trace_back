@@ -1,7 +1,8 @@
-import { useId, useState } from 'react'
+import { useId, useMemo, useState, type ReactNode } from 'react'
 import { coverageWindow, type CaseCollection, type CollectionState } from '../model/collection'
 import type { Period } from '../model/investigation'
 import { formatTime, numbers } from './report-format'
+import { ReportSectionHeader } from './ReportPanels'
 
 const statusLabels: Record<CollectionState, { label: string; color: string }> = {
   ok: { label: 'Coletada', color: 'text-teal-200' },
@@ -13,6 +14,8 @@ const statusLabels: Record<CollectionState, { label: string; color: string }> = 
 }
 
 const pageSize = 20
+const states: CollectionState[] = ['error', 'denied', 'absent', 'partial', 'empty', 'ok']
+const sourcePriority: Record<CollectionState, number> = { error: 0, denied: 1, absent: 2, partial: 3, empty: 5, ok: 5 }
 
 function durationLabel(duration: number) {
   const minutes = Math.floor(duration / 60_000)
@@ -23,11 +26,24 @@ function durationLabel(duration: number) {
   return [days && `${numbers.format(days)} d`, hours && `${hours} h`, minutes % 60 && `${minutes % 60} min`].filter(Boolean).join(' ')
 }
 
-export function CollectionOverview({ collection, zone = 'UTC', counts, itemCount, period = null }: {
+export function CollectionOverview({ collection, zone = 'UTC', counts, itemCount, period = null, beforeSources }: {
   collection: CaseCollection; zone?: string; counts?: number[]; itemCount?: number; period?: Period | null
+  beforeSources?: ReactNode
 }) {
   const headingId = useId()
+  const matrixId = useId()
   const [page, setPage] = useState(0)
+  const { rows, totals } = useMemo(() => {
+    const totals: Record<CollectionState, number> = { error: 0, denied: 0, absent: 0, partial: 0, empty: 0, ok: 0 }
+    const rows = collection.sources.map((source, index) => {
+      totals[source.status]++
+      const interval = coverageWindow(source, period)
+      const priority = interval?.warning || source.reportedEmptyChannel ? 4 : 5
+      return { source, index, interval, priority: Math.min(sourcePriority[source.status], priority) }
+    })
+    rows.sort((a, b) => a.priority - b.priority || a.index - b.index)
+    return { rows, totals }
+  }, [collection.sources, period])
   const start = Math.min(page, Math.max(0, Math.ceil(collection.sources.length / pageSize) - 1)) * pageSize
   const end = Math.min(start + pageSize, collection.sources.length)
   const sourceCount = collection.sources.length
@@ -35,11 +51,20 @@ export function CollectionOverview({ collection, zone = 'UTC', counts, itemCount
   const manifest = collection.manifest
   const integrity = collection.integrity
   return (
+    <>
     <section className="import-card min-w-0 rounded-2xl p-4 sm:p-6" aria-labelledby={headingId}>
-      <h2 id={headingId} className="text-lg font-semibold text-white">Cobertura do caso</h2>
+      <ReportSectionHeader id={headingId} title="Cobertura do caso"
+        count={{ value: sourceCount, singular: 'fonte no relatório', plural: 'fontes no relatório' }} />
+      <dl aria-label="Resumo por estado da fonte" className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-6">
+        {states.map((state) => <div key={state} className="min-w-0 rounded-lg border border-slate-700 bg-slate-950/45 p-2.5">
+          <dt className="text-xs text-slate-300 wrap-anywhere">{statusLabels[state].label}</dt>
+          <dd className={`mt-1 text-xl font-semibold tabular-nums ${totals[state] ? statusLabels[state].color : 'text-slate-300'}`}>
+            {numbers.format(totals[state])}
+          </dd>
+        </div>)}
+      </dl>
       <p className="mt-2 text-sm text-slate-300">
-        {numbers.format(sourceCount)} {sourceCount === 1 ? 'fonte' : 'fontes'} no relatório
-        {' · '}{numbers.format(snapshotCount)} {snapshotCount === 1 ? 'item' : 'itens'} de inventário nos hosts
+        {numbers.format(snapshotCount)} {snapshotCount === 1 ? 'item' : 'itens'} de inventário nos hosts
         {collection.collectedAt && <> · Coleta informada em {formatTime(collection.collectedAt, zone)}</>}
       </p>
       {manifest && <p className="mt-2 text-sm text-slate-300">
@@ -58,6 +83,11 @@ export function CollectionOverview({ collection, zone = 'UTC', counts, itemCount
       {integrity && integrity.uncheckedArtifacts > 0 && <p className="mt-2 text-sm text-amber-200">
         {numbers.format(integrity.uncheckedArtifacts)} {integrity.uncheckedArtifacts === 1 ? 'artefato bruto sem hash no manifesto' : 'artefatos brutos sem hash no manifesto'}.
       </p>}
+      {!sourceCount && <p className="mt-3 text-sm text-slate-300">Nenhuma fonte identificada para os hosts selecionados.</p>}
+    </section>
+      {beforeSources}
+      {sourceCount > 0 && <section className="import-card min-w-0 rounded-2xl p-4 sm:p-6" aria-labelledby={matrixId}>
+      <ReportSectionHeader id={matrixId} title="Fontes da coleta" />
       <div className="mt-4 overflow-x-auto rounded-lg border border-slate-700 focus-visible:outline focus-visible:outline-teal-300"
         role="region" aria-label="Tabela rolável de fontes do caso" tabIndex={0}>
         <table className="w-full min-w-[38rem] border-collapse text-left text-sm">
@@ -72,11 +102,10 @@ export function CollectionOverview({ collection, zone = 'UTC', counts, itemCount
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-700">
-            {collection.sources.slice(start, end).map((source, index) => {
+            {rows.slice(start, end).map(({ source, index, interval }) => {
               const status = statusLabels[source.status]
-              const interval = coverageWindow(source, period)
               return (
-                <tr key={start + index} className="align-top">
+                <tr key={index} className="align-top">
                   <th scope="row" className="max-w-56 p-3 font-medium break-words text-white">
                     {source.source}
                     {source.host && <span className="mt-1 block text-xs font-normal text-slate-300">{source.host}</span>}
@@ -88,15 +117,15 @@ export function CollectionOverview({ collection, zone = 'UTC', counts, itemCount
                     {source.message && <p className="mt-1 text-xs text-slate-300">{source.message}</p>}
                   </td>
                   <td className="p-3 tabular-nums text-slate-200">{numbers.format(source.recordCount)} {source.inventory ? 'itens' : 'eventos'}
-                    {counts && !source.inventory && (source.status === 'ok' || source.status === 'partial') && <span className="block text-xs">{numbers.format(counts[start + index] ?? 0)} eventos no recorte</span>}
-                  </td>
-                  <td className="min-w-36 p-3 text-slate-200">
-                    {interval ? durationLabel(interval.duration) : <span className="text-slate-400">Indisponível</span>}
-                    {interval?.warning && <p className="mt-1 text-xs text-amber-200">{interval.warning}</p>}
+                    {counts && !source.inventory && (source.status === 'ok' || source.status === 'partial') && <span className="block text-xs">{numbers.format(counts[index] ?? 0)} eventos no recorte</span>}
                   </td>
                   <td className="min-w-36 p-3 text-slate-300">
                     <span className="block">{formatTime(source.firstEvent, zone)}</span>
                     {source.lastEvent !== source.firstEvent && <span className="block">{formatTime(source.lastEvent, zone)}</span>}
+                  </td>
+                  <td className="min-w-36 p-3 text-slate-200">
+                    {interval ? durationLabel(interval.duration) : <span className="text-slate-400">Indisponível</span>}
+                    {interval?.warning && <p className="mt-1 text-xs text-amber-200">{interval.warning}</p>}
                   </td>
                 </tr>
               )
@@ -113,6 +142,7 @@ export function CollectionOverview({ collection, zone = 'UTC', counts, itemCount
           <p role="status" className="text-sm text-slate-300">{start + 1}–{end} de {collection.sources.length} fontes</p>
         </div>
       )}
-    </section>
+      </section>}
+    </>
   )
 }

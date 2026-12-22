@@ -104,6 +104,7 @@ export function buildStorage(items: SnapshotItem[], events: LogEvent[]) {
       const facets = (key: 'bus' | 'source' | 'observation') => [...new Set(scope.map((entry) => entry[key]))].sort(compare)
       return {
         total: matches.length, items: matches.slice(offset, end).map(({ search: _search, ...entry }) => entry),
+        undated: type === 'history' ? matches.reduce((total, entry) => total + Number(!entry.item.observedAt), 0) : 0,
         buses: facets('bus'), sources: facets('source'), observations: type === 'history' ? facets('observation') : [],
       }
     },

@@ -536,7 +536,7 @@ describe('ZIP forense do LogsHarvest', () => {
     const result = respond({ ...query, search: '' })
     expect(result).toMatchObject({ kind: 'inventory', page: {
       total: 2,
-      kinds: expect.arrayContaining([{ kind: 'software', label: 'Softwares instalados' }]),
+      kinds: expect.arrayContaining([{ kind: 'software', label: 'Softwares instalados', count: 2 }]),
       items: [{ name: 'Editor Demo', version: '2.4.1',
         item: { fields: { Scope: 'User', RegistrySource: 'Offline', UserSid: 'S-1-5-21-42-1001' } } }, { name: 'Leitor Demo' }],
     } })

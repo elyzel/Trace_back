@@ -24,9 +24,15 @@ export function buildBrowsingList(events: { event: LogEvent }[]) {
   return function list(type: BrowsingFilter, browser: string, search: string, offset: number, end: number): BrowsingPage {
     const term = search.trim().toLowerCase()
     const selected = browser.toLowerCase()
-    const result = ordered.filter((row) => (type === 'all' || row.download === (type === 'download'))
-      && (!selected || row.browser?.toLowerCase() === selected)
-      && (!term || [row.domain, row.url, row.finalUrl].some((value) => value?.toLowerCase().includes(term))))
-    return { items: result.slice(offset, end), total: result.length, browsers: options }
+    const counts = { all: 0, download: 0, visit: 0 }
+    const result = ordered.filter((row) => {
+      if (selected && row.browser?.toLowerCase() !== selected) return false
+      if (term && ![row.domain, row.url, row.finalUrl].some((value) => value?.toLowerCase().includes(term))) return false
+      const kind = row.download ? 'download' : 'visit'
+      counts.all++
+      counts[kind]++
+      return type === 'all' || type === kind
+    })
+    return { items: result.slice(offset, end), total: result.length, browsers: options, counts }
   }
 }

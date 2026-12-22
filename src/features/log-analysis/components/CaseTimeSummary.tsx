@@ -8,6 +8,11 @@ export function CaseTimeSummary({ time, onReconfigure, compact = false }: { time
   const origin = configuration.application === 'all' ? configuration.origin : ''
   const display = displayTimeZone(configuration.display)
   const content = <>
+    {!profile.local && <p className={compact ? 'mb-3 text-xs text-slate-300' : 'mt-3 text-sm text-slate-300'}>
+      {profile.absolute
+        ? 'Os horários válidos já identificam um instante. Você pode escolher outro fuso de exibição sem alterar o horário do evento.'
+        : 'O arquivo não tem uma data e hora completas que possam ser interpretadas. Confira os registros sem horário abaixo.'}
+    </p>}
     <dl className={compact ? 'grid gap-2 text-xs' : 'mt-3 grid gap-3 text-sm sm:grid-cols-2'}>
       <div><dt className="text-slate-300">Fuso horário de origem</dt>
         <dd className="text-white">{!profile.local ? 'Instantes existentes preservados' : origin ? timeZoneLabel(origin) + ' · ' + origin : 'Definido individualmente por fonte'}</dd></div>
@@ -16,7 +21,8 @@ export function CaseTimeSummary({ time, onReconfigure, compact = false }: { time
       <div><dt className="text-slate-300">Registros com instante UTC</dt>
         <dd className="text-white">{numbers.format(profile.absolute + preview.resolved)} · {numbers.format(preview.resolved)} convertidos com fuso informado</dd></div>
       <div><dt className="text-slate-300">Origem da configuração</dt>
-        <dd className="text-white">{profile.local ? 'Definida pelo usuário para registros sem fuso' : 'Fuso explícito ou época reconhecida no arquivo'}</dd></div>
+        <dd className="text-white">{profile.local ? 'Definida pelo usuário para registros sem fuso'
+          : profile.absolute ? 'Fuso explícito ou época reconhecida no arquivo' : 'Sem horários válidos'}</dd></div>
     </dl>
     <p className={compact ? 'mt-2 text-xs text-emerald-200' : 'mt-3 text-sm text-emerald-200'}>Normalização concluída.</p>
     {(profile.invalid + profile.missing + profile.incomplete > 0 || preview.ambiguous + preview.nonexistent > 0) && (

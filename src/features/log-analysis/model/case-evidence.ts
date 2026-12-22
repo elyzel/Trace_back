@@ -14,6 +14,7 @@ export interface BrowsingRow extends BrowserActivity {
 }
 export interface BrowsingPage extends CasePage<BrowsingRow> {
   browsers: string[]
+  counts: Record<BrowsingFilter, number>
 }
 
 export type EntityKind = 'user' | 'ip' | 'host' | 'process' | 'group'
@@ -26,6 +27,9 @@ export interface EntitySummary extends EntityRef {
   inventoryCount?: number
   localAccount?: true
   administratorHosts?: string[]
+}
+export interface EntityPage extends CasePage<EntitySummary> {
+  origins: { events: number; inventory: number; both: number }
 }
 export interface EntityInventoryEvidence {
   host?: string
@@ -57,7 +61,7 @@ export interface InventoryEntry {
   signals: { title: string; detail: string; eventId?: string }[]
 }
 export interface InventoryPage extends CasePage<InventoryEntry> {
-  kinds: { kind: InventoryKind; label: string }[]
+  kinds: { kind: InventoryKind; label: string; count: number }[]
 }
 
 export const storageObservations: Readonly<Record<string, string>> = {
@@ -81,6 +85,7 @@ export interface StoragePage extends CasePage<StorageEntry> {
   buses: string[]
   sources: string[]
   observations: string[]
+  undated: number
 }
 
 export interface AuditObservation {

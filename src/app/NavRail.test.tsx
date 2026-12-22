@@ -86,6 +86,7 @@ function showReport({ findings = [finding], mobile = false, browsing = false, en
     const investigation = createInvestigation(batch.events, currentReport)
     info = investigation.info
     worker.postMessage.mockImplementation((request) => {
+      if (!('kind' in request)) return
       queueMicrotask(() => worker.dispatchEvent(new MessageEvent('message', { data: investigation.respond(request) })))
     })
   }
@@ -118,8 +119,11 @@ describe('navegação do relatório', () => {
     const overview = within(screen.getByRole('tabpanel', { name: 'Visão geral' }))
     fireEvent.click(await overview.findByRole('button', { name: value }))
     const entities = within(await screen.findByRole('tabpanel', { name: 'Entidades' }))
-    expect(await entities.findByRole('heading', { name: `${kind} · ${value}` })).toBeTruthy()
-    expect(await entities.findByRole('heading', { name: detail })).toBeTruthy()
+    const panel = within(await entities.findByRole('dialog', { name: `${kind} · ${value}` }))
+    expect(await panel.findByRole('heading', { name: detail })).toBeTruthy()
+    fireEvent.click(panel.getByRole('button', { name: 'Voltar à lista de entidades' }))
+    expect(document.activeElement).toBe(entities.getByRole('heading', { name: 'Explorar entidades' }))
+    expect(await entities.findByText('Só no inventário')).toBeTruthy()
   })
 
   it('renderiza as seções, o indicador e as ações de navegação', () => {
@@ -142,6 +146,9 @@ describe('navegação do relatório', () => {
     const inventory = within(await screen.findByRole('tabpanel', { name: 'Inventário' }))
     expect(await inventory.findByText('Aplicativo de perfil', { selector: 'summary' })).toBeTruthy()
     expect(inventory.getByText('Perfil desconectado · S-1-5-21-42-3001')).toBeTruthy()
+    expect(inventory.getByRole('option', { name: 'Softwares instalados (1)' })).toBeTruthy()
+    fireEvent.change(inventory.getByRole('combobox', { name: 'Ordenar inventário' }), { target: { value: 'kind' } })
+    expect(await inventory.findByRole('cell', { name: 'Softwares instalados' })).toBeTruthy()
   })
 
   it('separa registro de formatação confirmada da criação de processo sem confirmação', async () => {
@@ -173,10 +180,12 @@ describe('navegação do relatório', () => {
     expect(await storage.findByRole('heading', { name: 'Partições' })).toBeTruthy()
     expect(await storage.findByText('Sem letra')).toBeTruthy()
     fireEvent.change(storage.getByRole('searchbox'), { target: { value: 'ssd-123' } })
-    expect(await storage.findByText('Nenhum registro corresponde aos filtros.')).toBeTruthy()
+    const volumes = within(storage.getByRole('region', { name: 'Volumes montados' }))
+    expect(await volumes.findByText('Nenhum registro corresponde aos filtros.')).toBeTruthy()
     expect(storage.queryByText('NTFS')).toBeNull()
     fireEvent.click(storage.getByRole('button', { name: 'Histórico de mídias removíveis' }))
     expect(await storage.findByText('Registros sem data')).toBeTruthy()
+    expect(storage.getByText('1 com data · 1 sem data')).toBeTruthy()
     fireEvent.change(storage.getByRole('combobox', { name: 'Barramento' }), { target: { value: 'USB' } })
     await waitFor(() => expect(storage.queryByRole('button', { name: 'Ver na Linha do tempo' })).toBeNull())
     expect(await storage.findByText('Registros sem data')).toBeTruthy()
@@ -185,7 +194,7 @@ describe('navegação do relatório', () => {
     expect(await storage.findByText('Reconhecido pelo Windows')).toBeTruthy()
     expect(storage.queryByText('Registros sem data')).toBeNull()
     fireEvent.click(storage.getByRole('button', { name: 'Disco externo' }))
-    expect(await storage.findByRole('heading', { name: 'Disco externo' })).toBeTruthy()
+    expect(await storage.findByRole('dialog', { name: 'Disco externo' })).toBeTruthy()
     expect(await storage.findByText('Registrado no Windows')).toBeTruthy()
     expect(storage.getByText('01_volatile/historico-armazenamento.json · registro 1')).toBeTruthy()
     fireEvent.click(storage.getByRole('button', { name: 'Ver na Linha do tempo' }))
@@ -198,14 +207,15 @@ describe('navegação do relatório', () => {
     showReport({ browsing: true })
     const section = within(screen.getByRole('tabpanel', { name: 'Navegação' }))
     expect(await section.findByText('manual.pdf')).toBeTruthy()
-    expect(section.getByRole('button', { name: 'Todos' }).getAttribute('aria-pressed')).toBe('true')
-    expect(section.getAllByRole('listitem').map((item) => item.textContent)).toEqual([
+    expect(section.getByRole('button', { name: /^Todos\s*2$/ }).getAttribute('aria-pressed')).toBe('true')
+    const table = within(section.getByRole('table', { name: 'Atividade de navegação' }))
+    expect(table.getAllByRole('rowheader').map((item) => item.textContent)).toEqual([
       expect.stringContaining('manual.pdf'), expect.stringContaining('Guia fictício'),
     ])
-    fireEvent.click(section.getByRole('button', { name: 'Visitas' }))
+    fireEvent.click(section.getByRole('button', { name: /^Visitas\s*1$/ }))
     expect(await section.findByText('Guia fictício')).toBeTruthy()
     expect(section.queryByText('manual.pdf')).toBeNull()
-    fireEvent.click(section.getByRole('button', { name: 'Downloads' }))
+    fireEvent.click(section.getByRole('button', { name: /^Downloads\s*1$/ }))
     const search = section.getByRole('searchbox', { name: 'Buscar por domínio ou URL' })
     const browser = section.getByRole('combobox', { name: 'Navegador' })
     fireEvent.change(browser, { target: { value: 'Chrome' } })
@@ -235,6 +245,20 @@ describe('navegação do relatório', () => {
     expect(screen.queryByRole('dialog', { name: 'Narrativa' })).toBeNull()
     fireEvent.click(within(await screen.findByRole('dialog', { name: 'Registro 2' })).getByRole('button', { name: 'Fechar' }))
     expect(document.activeElement).toBe(narrativeButton)
+  })
+
+  it('abre a exportação pela navegação de outra aba e devolve o foco ao ícone', async () => {
+    window.history.replaceState(null, '', '#navegacao')
+    showReport({ browsing: true, mobile: true })
+    const action = rail().getByRole('button', { name: 'Exportar nota de análise' })
+    await waitFor(() => expect((action as HTMLButtonElement).disabled).toBe(false))
+    action.focus()
+    fireEvent.click(action)
+    const dialog = screen.getByRole('dialog', { name: 'Exportar nota de análise' })
+    fireEvent.keyDown(dialog, { key: 'Escape' })
+    expect(screen.queryByRole('dialog', { name: 'Exportar nota de análise' })).toBeNull()
+    expect(document.activeElement).toBe(action)
+    expect(window.location.hash).toBe('#navegacao')
   })
 
   it('oculta o badge sem indícios e anuncia a aba selecionada pelo hash', () => {
@@ -295,11 +319,17 @@ describe('navegação do relatório', () => {
     const { worker } = showReport()
     const filters = within(screen.getByRole('region', { name: 'Filtros globais do caso' }))
     const first = period[0] + 60_000
-    fireEvent.click(filters.getByText('Todos os hosts'))
+    fireEvent.click(filters.getByRole('button', { name: 'Todos os hosts' }))
+    expect(document.activeElement).toBe(filters.getByRole('textbox', { name: 'Buscar host' }))
     fireEvent.click(filters.getByRole('checkbox', { name: 'host-demo' }))
+    fireEvent.click(filters.getByRole('button', { name: 'Filtrar por usuário' }))
     fireEvent.change(filters.getByRole('textbox', { name: 'Filtrar por usuário' }), { target: { value: 'operador-demo' } })
+    fireEvent.click(filters.getByRole('button', { name: 'Filtrar por IP' }))
     fireEvent.change(filters.getByRole('textbox', { name: 'Filtrar por IP' }), { target: { value: '192.0.2.9' } })
+    fireEvent.click(filters.getByRole('button', { name: 'Período' }))
     fireEvent.change(filters.getByRole('slider', { name: 'Início' }), { target: { value: String(first) } })
+    fireEvent.keyDown(filters.getByRole('slider', { name: 'Início' }), { key: 'Escape' })
+    expect(document.activeElement).toBe(filters.getByRole('button', { name: 'Período' }))
     fireEvent.click(tab('Linha do tempo'))
     await screen.findByRole('tabpanel', { name: 'Linha do tempo' })
     fireEvent.click(tab('Inventário'))
@@ -309,8 +339,15 @@ describe('navegação do relatório', () => {
         hosts: ['host-demo'], user: 'operador-demo', ip: '192.0.2.9', period: [first, period[1]],
       }),
     })))
+    expect(filters.getByText('host-demo')).toBeTruthy()
+    expect(filters.getByRole('button', { name: 'Limpar filtros globais 4' })).toBeTruthy()
+    fireEvent.click(filters.getByRole('button', { name: 'Período' }))
     expect((filters.getByRole('slider', { name: 'Início' }) as HTMLInputElement).value).toBe(String(first))
-    expect(screen.getByText('1 host(s) selecionado(s)')).toBeTruthy()
+    fireEvent.click(filters.getByRole('button', { name: 'Remover filtro de IP' }))
+    await waitFor(() => expect(worker.postMessage).toHaveBeenLastCalledWith(expect.objectContaining({
+      kind: 'view', filters: expect.objectContaining({ hosts: ['host-demo'], user: 'operador-demo', ip: '', period: [first, period[1]] }),
+    })))
+    expect(filters.getByRole('button', { name: 'Limpar filtros globais 3' })).toBeTruthy()
   })
 
   it('mostra o gráfico sempre visível na Visão geral sem minimapa duplicado', async () => {
@@ -329,6 +366,27 @@ describe('navegação do relatório', () => {
     expect(filters.getByRole('button', { name: 'Remover filtro de período' })).toBeTruthy()
     fireEvent.click(tab('Linha do tempo'))
     await screen.findByRole('tabpanel', { name: 'Linha do tempo' })
+    expect(filters.queryByRole('slider', { name: 'Início' })).toBeNull()
+    fireEvent.click(filters.getByRole('button', { name: 'Período' }))
     expect(filters.getByRole('slider', { name: 'Início' })).toBeTruthy()
+  })
+
+  it('abre os filtros na gaveta móvel e restaura o foco em cada nível', () => {
+    showReport({ mobile: true })
+    const trigger = screen.getByRole('button', { name: 'Filtros (0)' })
+    expect(screen.queryByRole('button', { name: 'Todos os hosts' })).toBeNull()
+    fireEvent.click(trigger)
+    const dialog = screen.getByRole('dialog', { name: 'Filtros globais' })
+    const drawer = within(dialog)
+    const host = drawer.getByRole('button', { name: 'Todos os hosts' })
+    fireEvent.click(host)
+    const search = drawer.getByRole('textbox', { name: 'Buscar host' })
+    expect(document.activeElement).toBe(search)
+    fireEvent.keyDown(search, { key: 'Escape' })
+    expect(document.activeElement).toBe(host)
+    expect(host.getAttribute('aria-expanded')).toBe('false')
+    fireEvent.keyDown(host, { key: 'Escape' })
+    expect(screen.queryByRole('dialog', { name: 'Filtros globais' })).toBeNull()
+    expect(document.activeElement).toBe(trigger)
   })
 })

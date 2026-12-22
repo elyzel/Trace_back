@@ -15,7 +15,7 @@ O seletor aceita uma seleção múltipla no mesmo modo de importação. A seleç
 3. Em **Confirmar configuração temporal**, confira a conversão e as mudanças de data. Em caso de horário ambíguo, escolha a primeira ocorrência, a segunda ou mantenha o registro fora das análises temporais. Para horários inexistentes, confirme a exclusão temporal ou volte para verificar o fuso de origem. O registro bruto permanece disponível.
 4. Use **Aplicar e iniciar análise** para liberar o relatório. Use **Cancelar importação** e confirme para descartar o processo atual e voltar ao caso anterior, se houver.
 
-Horários com offset explícito e valores de época reconhecidos já fornecem um instante UTC e seguem diretamente para a análise quando toda a coleta está nessa situação. Dados inválidos e datas incompletas, incluindo syslog sem ano, continuam disponíveis como registros sem instante UTC. A seção **Configuração temporal** na Visão geral apresenta as contagens, os fusos aplicados e o histórico. Use **Reconfigurar interpretação temporal** para rever o assistente. Uma mudança de origem confirmada recalcula os horários originais e limpa o intervalo e a sequência ativos. Uma mudança só de exibição atua no relatório atual.
+Horários com `Z` ou offset explícito, como `-03:00`, e valores de época reconhecidos já identificam um instante e seguem direto para a análise. Dados inválidos e datas incompletas, incluindo syslog sem ano, continuam disponíveis como registros sem instante UTC. Abra o botão do fuso na barra de filtros para conferir a configuração temporal e alterar o **Fuso de exibição**. Quando houver horários completos sem fuso, **Reconfigurar interpretação temporal** reabre o assistente. Uma mudança de origem confirmada recalcula os horários originais e limpa o intervalo e a sequência ativos. Uma mudança só de exibição atua no relatório atual.
 
 Ao reimportar os mesmos arquivos, na mesma ordem e no mesmo modo, o navegador pode preencher as escolhas anteriores. O armazenamento local guarda a configuração e o histórico vinculados ao identificador dos arquivos. Os arquivos e o relatório permanecem na sessão. [Detalhes da implementação temporal](assistente-temporal.md)
 
@@ -71,7 +71,7 @@ A navegação fica à esquerda em desktop e tablet e na barra inferior em telas 
 
 ### Exportar nota de análise
 
-Na **Visão geral**, selecione **Exportar nota de análise**. A estimativa informa os eventos e achados incluídos. O recorte atual é o padrão. Você também pode usar o caso inteiro ou restringir a seleção a determinados hosts. A geração ocorre no worker local e pode ser cancelada.
+Na navegação do relatório, selecione o ícone verde-água **Exportar nota de análise**. A estimativa informa os eventos e achados incluídos. O recorte atual é o padrão. Você também pode usar o caso inteiro ou restringir a seleção a determinados hosts. A geração ocorre no worker local e pode ser cancelada.
 
 **Executivo** gera Markdown com até 100 KB. **Padrão** busca manter o Markdown em 500 KB e tem teto de 2 MB. **Completo** inclui a nota com índice e apêndices em CSV e JSONL, em um ZIP sem compressão limitado a 3,5 GiB. A nota indica quando exibe apenas parte de uma lista. Em exportações repetidas, a linha **Gerado em** registra o horário UTC da exportação. Com esse horário fixado, os arquivos são determinísticos.
 
@@ -109,6 +109,8 @@ Escolha **Usuários**, **IPs**, **Hosts** ou **Processos** e abra uma entrada. O
 O pivô usa nomes qualificados por domínio quando disponíveis e permite consultar SIDs observados. A identidade de processo combina host, imagem e PID disponíveis. Se um PID e a mesma imagem forem reutilizados no mesmo host, os registros podem aparecer no mesmo histórico. Use o período e consulte as evidências para distinguir sessões.
 
 ### Cobertura e qualidade
+
+O resumo da aba **Cobertura** conta as fontes por estado. As regras não avaliadas aparecem em destaque com seus motivos. Os alertas de qualidade vêm antes dos sinais de auditoria, e a matriz prioriza fontes com erro, acesso negado, ausência, coleta parcial ou aviso de intervalo.
 
 A matriz lista fontes coletadas, parciais, vazias, negadas, ausentes e com erro. Cada linha mostra host, arquivo, contagens, mensagens do coletor e primeiro e último evento conhecidos. A **retenção estimada** é a duração entre esses extremos, sujeita a lacunas. Ao selecionar o período, a matriz destaca fontes cujo intervalo observado cobre apenas parte da janela ou fica inteiramente fora dela.
 

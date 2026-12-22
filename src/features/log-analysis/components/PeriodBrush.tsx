@@ -9,9 +9,10 @@ export function fitPeriod(start: number, end: number, bounds: Period): Period {
   return [first, first + span]
 }
 
-export function PeriodBrush({ full, selected, buckets, zone, onPeriod }: {
+export function PeriodBrush({ full, selected, buckets, zone, onPeriod, showHistory = true }: {
   full: Period; selected: Period | null; buckets: TimelineBucket[]; zone: string
   onPeriod: (period: Period | null) => void
+  showHistory?: boolean
 }) {
   const period = selected ?? full
   const [low, high] = full
@@ -33,7 +34,7 @@ export function PeriodBrush({ full, selected, buckets, zone, onPeriod }: {
         <span className="font-semibold text-slate-200">Período global</span>
         <span className="text-slate-300">{formatTime(period[0], zone)} – {formatTime(period[1], zone)}</span>
       </div>
-      <div className="relative mt-1 h-8 touch-pan-y cursor-crosshair overflow-hidden rounded border border-slate-600 bg-slate-950" aria-hidden="true"
+      {showHistory && <div className="relative mt-1 h-8 touch-pan-y cursor-crosshair overflow-hidden rounded border border-slate-600 bg-slate-950" aria-hidden="true"
         title="Densidade do caso inteiro. Arraste para selecionar ou use Shift ao arrastar para mover o recorte."
         onPointerDown={(event) => {
           if (event.button !== 0) return
@@ -59,15 +60,15 @@ export function PeriodBrush({ full, selected, buckets, zone, onPeriod }: {
           <rect x={from(period[0])} width={Math.max(0.4, from(period[1]) - from(period[0]))} height={30}
             fill="#5eead42c" stroke="#99f6e4" vectorEffect="non-scaling-stroke" />
         </svg>
-      </div>
+      </div>}
       <div className="mt-1 grid grid-cols-2 gap-x-3 text-[0.7rem] text-slate-300">
         <label className="grid grid-cols-[auto_1fr] items-center gap-1">Início
-          <input className="min-w-0 accent-teal-300" type="range" min={low} max={high} step={step} value={period[0]}
+          <input className="min-h-11 min-w-0 accent-teal-300" type="range" min={low} max={high} step={step} value={period[0]}
             aria-valuetext={formatTime(period[0], zone)}
             onChange={(event) => onPeriod([Math.min(event.target.valueAsNumber, period[1] - 1), period[1]])} />
         </label>
         <label className="grid grid-cols-[auto_1fr] items-center gap-1">Fim
-          <input className="min-w-0 accent-teal-300" type="range" min={low} max={high} step={step} value={period[1]}
+          <input className="min-h-11 min-w-0 accent-teal-300" type="range" min={low} max={high} step={step} value={period[1]}
             aria-valuetext={formatTime(period[1], zone)}
             onChange={(event) => onPeriod([period[0], Math.max(period[0] + 1, event.target.valueAsNumber)])} />
         </label>
