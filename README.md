@@ -21,6 +21,7 @@ Para experimentar o relatório, selecione **Importar Logs Padrão** e abra [wind
 | --- | --- |
 | [Guia prático de investigação](docs/guia-de-investigacao.md) | Passo a passo para ler o relatório, conferir evidências e escrever uma conclusão |
 | [Uso e análise de logs](docs/uso-e-analise.md) | Formatos, interpretação do relatório e exemplos |
+| [Onde encontrar as evidências do LogHarvest](docs/uso-e-analise.md#onde-encontrar-as-evidências-do-logharvest) | Correspondência entre a coleta e as abas do Traceback, com motivos comuns de ausência |
 | [Arquitetura](docs/arquitetura.md) | Pastas, fluxo dos dados e evolução do produto |
 | [Desenvolvimento](docs/desenvolvimento.md) | Instalação, testes e recompilação do leitor EVTX |
 | [Publicação na Vercel](docs/deploy-vercel.md) | Configuração do projeto e validação do deploy |

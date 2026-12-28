@@ -34,7 +34,7 @@ O limite de análise é de 16 MiB por arquivo. Arquivos de texto devem usar UTF-
 
 Use **Importar Logs Padrão** para abrir o ZIP. O pacote deve conter uma pasta `00_manifest/` na raiz do caso. A importação aceita uma pasta externa única quando o ZIP inclui a pasta do caso junto com o seu conteúdo. O ZIP pode ter até 256 MiB e 512 entradas. Para interpretar os dados, o Traceback lê até 256 MiB descompactados no total e 16 MiB por entrada.
 
-### Pacotes forenses do LogsHarvest
+### Pacotes forenses do LogHarvest
 
 O Traceback usa `02_events/events.json` como fonte de eventos do sistema. Se faltar ou estiver ilegível, usa `events.csv` e, em seguida, `04_report/timeline.csv`. Visitas e downloads também usam uma representação por conjunto, com preferência pelo JSON. Os artefatos brutos ficam preservados no ZIP.
 
@@ -101,6 +101,25 @@ Selecione um tipo de snapshot, busque pelo nome, host, arquivo ou campo textual 
 | Crontab, timer ou unidade alterada | Data explícita de alteração dentro da janela. |
 
 As marcações são indícios para investigação. O cruzamento usa campos de primeiro nível reconhecidos e datas com zona explícita nos snapshots. Os nomes de tipo podem vir do manifesto ou do arquivo. Snapshots desconhecidos permanecem pesquisáveis em **Outros snapshots**. O filtro de tática MITRE se aplica a eventos e achados e deixa o inventário vazio enquanto estiver ativo. [Evento Windows 4688](https://learn.microsoft.com/windows/security/threat-protection/auditing/event-4688), [Eventos do Sysmon](https://learn.microsoft.com/en-us/windows/security/operating-system-security/sysmon/sysmon-events)
+
+### Onde encontrar as evidências do LogHarvest
+
+A aba **Cobertura** descreve o material recebido. O modo e o perfil da aquisição definem quais fontes podem chegar ao Traceback. Consulte `docs/matriz-de-cobertura.md` no repositório LogHarvest para ver a seleção completa por plataforma, modo e perfil.
+
+| Evidência | Onde consultar no Traceback | Motivo comum de ausência |
+| --- | --- | --- |
+| Eventos extraídos no Windows ou Ubuntu | **Linha do tempo**, **Entidades** e **Achados**, conforme os campos interpretados | Fonte fora do período, permissão de leitura, auditoria desabilitada ou mensagem insuficiente. A Extração Rápida do Windows entrega metadados. |
+| Processos, serviços, tarefas, interfaces, softwares, usuários e grupos | **Inventário** e, para identidades e IPs reconhecidos, **Entidades** | Perfil ou profundidade da coleta, limitação de acesso ou campos de identidade indisponíveis. No Windows, um perfil com SID sem nome ainda pode fornecer evidência. |
+| Sistema operacional e evidências de formatação do Windows | **Inventário → Sistemas operacionais** e **Evidências de formatação** | Volume inacessível, ausência de logs ou evidência inconclusiva. A data de instalação é uma observação do sistema. |
+| Discos, volumes, partições e histórico de mídia | **Armazenamento** | A Triagem pode trazer eventos de dispositivos sem os snapshots desta aba. O histórico depende dos registros de conexão, remoção e identificação que a máquina conserva. |
+| Visitas, downloads e contexto de navegador | **Navegação** e dados de contexto no **Inventário** | Exige Análise Forense no perfil Completo ou Acesso, navegador com histórico local e base legível. |
+| Proteção de endpoint | **Inventário → Proteção de endpoint** | Eventos dependem dos provedores Windows reconhecidos e do período. Arquivos do BEST e do Sophos só aparecem como **Arquivo bruto preservado** depois de copiados. A Triagem pode conter eventos prioritários do Defender na **Linha do tempo**. |
+| Tráfego do firewall do Windows | **Inventário → Tráfego do firewall** | Registro de tráfego desabilitado, arquivo inacessível ou inexistente, linhas sem horário interpretável ou período fora do recorte. Eventos de política são consultados na **Linha do tempo**. |
+| Unidades de rede salvas por perfil | **Inventário → Compartilhamentos SMB mapeados** | Mapeamento temporário ou hive de perfil inacessível. O SID identifica o perfil. A origem distingue o Registro carregado do perfil desconectado. |
+| Sinais de possível reuso de credencial | **Achados** | O achado depende dos eventos e das referências disponíveis. Na correlação de domínio, confira as fontes do controlador e da estação. |
+| Artefatos brutos, como logs de fornecedores, Amcache e arquivos de configuração | **Cobertura** e arquivos em `03_raw` dentro do ZIP | Alguns artefatos são preservados para consulta externa. A presença no pacote pode não gerar item ou evento interpretado no relatório. |
+
+Ao investigar uma ausência, confira o perfil e o período no `00_manifest/case.json` e a mensagem da fonte em **Cobertura**. Revise os filtros de host, usuário, IP, período e tática. Use **Outros snapshots** para registros sem categoria específica. Logs de endpoint e tráfego do firewall usam o horário do registro quando disponível. Arquivos de endpoint preservados e mapeamentos SMB são inventários da coleta.
 
 ### Entidades
 

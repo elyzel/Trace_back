@@ -8,6 +8,7 @@ import { windowsChannel } from '../rules/windows-source'
 import { eventEntities, ipKey, lookupKey, processKey, type EntityRecord } from './entities'
 
 const types: [InventoryKind, RegExp][] = [
+  ['endpointProtection', /^protecao endpoint(?: arquivos)?$/], ['firewallTraffic', /^trafego firewall$/], ['smbMappings', /^smb saida perfis$/],
   ['os', /^(?:sistema|instalacoes so)$/], ['storageHistory', /^historico armazenamento$/], ['formatting', /^evidencias formatacao$/], ['storage', /^(?:armazenamento|discos presentes)$/],
   ['software', /^(?:softwares?|installed software|softwares? instalados?)$/],
   ['process', /\b(?:process(?:es)?|processos?)\b/], ['service', /\b(?:services?|servicos?)\b/],
@@ -128,7 +129,7 @@ export function buildInventory(items: SnapshotItem[], records: EntityRecord[], s
         .map((value) => lastBefore(changes.get(key(host, kind, lookupKey(value))), captured)).find(Boolean)
       : undefined
     const observed = ip || filters.entity?.kind === 'ip' ? inventoryEntities(item).filter((entry) => entry.kind === 'ip').map((entry) => entry.label) : []
-    const addresses = [peer, field(fields, 'ip', 'ipaddress', 'localaddress', 'localip'), ...observed].filter(Boolean).map(ipKey)
+    const addresses = [peer, field(fields, 'ip', 'ipaddress', 'localaddress', 'localip', 'srcip'), ...observed].filter(Boolean).map(ipKey)
     if ((user && !lookupKey(identity).includes(user)) || (ip && !addresses.some((value) => value.includes(ip)))) continue
     if (filters.entity) {
       const entity = filters.entity
@@ -147,8 +148,9 @@ export function buildInventory(items: SnapshotItem[], records: EntityRecord[], s
     const isTcp = kind === 'tcp' && (/\btcp[46]?\b/i.test(item.kind) || /^tcp[46]?$/i.test(protocol)) && !isUdp
     // These snapshots describe the acquired host, even when captured after the selected event window.
     const currentInventory = (kind === 'tcp' && !isUdp)
-      || ['software', 'os', 'storage', 'user', 'group', 'network', 'formatting'].includes(kind)
-    const filterDates = kind === 'storageHistory' && item.observedAt ? [timeOf(item.observedAt)] : dates
+      || ['software', 'os', 'storage', 'user', 'group', 'network', 'formatting', 'smbMappings'].includes(kind)
+      || kind === 'endpointProtection' && item.fields.EvidenceType === 'File'
+    const filterDates = ['storageHistory', 'endpointProtection', 'firewallTraffic'].includes(kind) && item.observedAt ? [timeOf(item.observedAt)] : dates
     if (!currentInventory && filters.period && !filterDates.some((date) => within(date, filters.period!))
       && !change && !(isTcp && remote)) continue
     const signals: InventoryEntry['signals'] = []

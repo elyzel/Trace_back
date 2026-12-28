@@ -336,6 +336,41 @@ describe('ZIP forense do LogsHarvest', () => {
     ]) } } })
   })
 
+  it('categoriza proteção de endpoint, tráfego do firewall e mapeamentos SMB importados', async () => {
+    const files = harvestFiles()
+    const snapshot = (Data: unknown[]) => JSON.stringify({ CapturedUtc: '2026-11-23T13:00:04Z', Data })
+    const observed = '2026-11-23T12:10:00Z'
+    files.set('01_volatile/protecao-endpoint.json', snapshot([
+      { Name: 'Microsoft Defender Antivirus / Evento 1116', EventId: 1116, RecordId: '872', ObservedUtc: observed },
+    ]))
+    files.set('01_volatile/protecao-endpoint-arquivos.json', snapshot([
+      { Name: 'Bitdefender BEST / agent.log', EvidenceType: 'File', ArchivePath: '03_raw/artifacts/endpoint-logs/000001.log' },
+    ]))
+    files.set('01_volatile/trafego-firewall.json', snapshot([
+      { Name: 'DROP TCP', SrcIp: '192.0.2.30', DstIp: '198.51.100.2', Direction: 'RECEIVE', SourceLine: 11, ObservedUtc: observed },
+    ]))
+    files.set('01_volatile/smb-saida-perfis.json', snapshot([
+      { Name: 'Z: arquivos', Drive: 'Z:', UserSid: 'S-1-5-21-1-2-3-1001', State: 'Saved', RegistrySource: 'Offline' },
+    ]))
+    const { batch, collection } = await loadCase(storedZip(files), null, () => {})
+    const { respond } = createInvestigation(batch.events, { ...summarizeEvents(batch), collection })
+    const period = [Date.parse('2026-11-23T12:00:00Z'), Date.parse('2026-11-23T12:15:00Z')] as const
+    respond({ kind: 'view', token: 1, filters: { ...emptyFilters, period }, sequence: null })
+    const query = { kind: 'inventory', token: 2, viewId: 1, offset: 0, limit: 16, search: '', sort: 'time' } as const
+    expect(respond({ ...query, type: 'endpointProtection' })).toMatchObject({ page: { total: 2, items: expect.arrayContaining([
+      expect.objectContaining({ item: expect.objectContaining({ observedAt: '2026-11-23T12:10:00.000000000Z', fields: expect.objectContaining({ RecordId: '872' }) }) }),
+      expect.objectContaining({ name: 'Bitdefender BEST / agent.log' }),
+    ]) } })
+    expect(respond({ ...query, type: 'firewallTraffic', search: '192.0.2.30' })).toMatchObject({
+      page: { total: 1, items: [{ item: { fields: { Direction: 'RECEIVE', SourceLine: 11 } } }] },
+    })
+    expect(respond({ ...query, type: 'smbMappings' })).toMatchObject({
+      page: { total: 1, items: [{ item: { fields: { State: 'Saved', RegistrySource: 'Offline' } } }] },
+    })
+    respond({ kind: 'view', token: 3, filters: { ...emptyFilters, period, ip: '192.0.2.30' }, sequence: null })
+    expect(respond({ ...query, viewId: 3, type: 'firewallTraffic' })).toMatchObject({ page: { total: 1 } })
+  })
+
   it('separa discos presentes e histórico de armazenamento e preserva a data observada', async () => {
     const files = harvestFiles()
     const snapshot = (Data: unknown[]) => JSON.stringify({ CapturedUtc: '2026-11-23T13:00:04Z', Data })

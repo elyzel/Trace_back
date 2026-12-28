@@ -175,6 +175,21 @@ export function InventoryTab({ request, viewId, zone, onEvent }: EvidenceProps) 
                 {item.fields.RegistrySource === 'Offline' ? 'Perfil desconectado' : 'Instalação por usuário'}
                 {typeof item.fields.UserSid === 'string' && ' · ' + item.fields.UserSid}
               </p>}
+              {kind === 'endpointProtection' && <p className="mt-1 text-xs font-normal text-slate-300">
+                {item.fields.EvidenceType === 'File' ? 'Arquivo bruto preservado' : 'Evento do Windows'}
+                {[item.fields.Level, item.fields.Source, item.fields.RecordId && 'RecordId ' + item.fields.RecordId]
+                  .filter((value) => typeof value === 'string' && value).map((value) => ' · ' + value).join('')}
+              </p>}
+              {kind === 'firewallTraffic' && <div className="mt-1 text-xs font-normal text-slate-300">
+                <p>Origem · {[item.fields.SrcIp, item.fields.SrcPort].filter(Boolean).join(' / ') || 'Indisponível'}</p>
+                <p>Destino · {[item.fields.DstIp, item.fields.DstPort].filter(Boolean).join(' / ') || 'Indisponível'}</p>
+                {typeof item.fields.Direction === 'string' && <p>Direção · {item.fields.Direction}</p>}
+              </div>}
+              {kind === 'smbMappings' && <p className="mt-1 text-xs font-normal text-slate-300">
+                Mapeamento salvo · {item.fields.RegistrySource === 'Offline' ? 'Registro do perfil desconectado' : 'Registro carregado'}
+                {typeof item.fields.UserSid === 'string' && ' · ' + item.fields.UserSid}
+                {typeof item.fields.Protocol === 'string' && ' · ' + item.fields.Protocol}
+              </p>}
               {kind === 'os' && <p className="mt-1 text-xs text-slate-300">
                 {item.kind === 'sistema' ? 'Em execução na coleta' : 'Instalação detectada'}
                 {typeof item.fields.Volume === 'string' && ' · ' + item.fields.Volume}
@@ -218,6 +233,8 @@ export function InventoryTab({ request, viewId, zone, onEvent }: EvidenceProps) 
             <td className="max-w-56 p-3 break-words text-slate-200">
               {item.host ?? 'Host desconhecido'}
               <p className="mt-1 text-xs">Coleta {formatTime(item.collectedAt, zone)}</p>
+              {(kind === 'endpointProtection' || kind === 'firewallTraffic') && item.observedAt
+                && <p className="text-xs">Evento {formatTime(item.observedAt, zone)}</p>}
               {kind === 'storageHistory' && <div className="text-xs">
                 <p>{storageObservations[String(item.fields.ObservationKind)] ?? 'Observação de armazenamento'}
                   {item.observedAt ? ' · ' + formatTime(item.observedAt, zone) : ' · Data indisponível'}

@@ -25,6 +25,8 @@ Faça uma importação com [windows-suspeito.csv](../fixtures/analysis/windows-s
 
 Para validar o inventário, o pivô e a cobertura, importe [fase5-caso-inventario.zip](../fixtures/analysis/fase5-caso-inventario.zip) e siga os passos nos [arquivos de exemplo do guia de uso](uso-e-analise.md#arquivos-de-exemplo). Em desktop e tablet, confira a navegação por teclado nas tabelas e nos filtros. Na aba Rede das ferramentas do navegador, a importação deve permanecer local, com requisições apenas para os recursos da aplicação.
 
+O teste de importação em `src/features/log-analysis/workers/read-case.test.ts` cobre os inventários de proteção de endpoint, tráfego do firewall e mapeamentos SMB com dados sintéticos. Para verificar somente o leitor de pacotes, execute `pnpm exec vitest run src/features/log-analysis/workers/read-case.test.ts`.
+
 ## Recompilar o leitor EVTX
 
 O build web usa o módulo WebAssembly versionado em `src/features/log-analysis/parsers/evtx-wasm/`. Rust é necessário ao alterar o leitor nativo. O código-fonte em [wasm/evtx/](../wasm/evtx/) usa o crate [evtx 0.15.1](https://crates.io/crates/evtx/0.15.1).

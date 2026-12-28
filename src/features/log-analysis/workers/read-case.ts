@@ -101,7 +101,7 @@ function readSnapshots(text: string, format: 'csv' | 'json' | 'txt', kind: strin
       kind, os: normalizeOs(pick('os', 'platform')) ?? context.os,
       host: pick('host', 'hostname', 'computername') ?? context.host,
       collectedAt, fields, createdAt, updatedAt,
-      ...(kind === 'historico-armazenamento'
+      ...(['historico-armazenamento', 'protecao-endpoint', 'trafego-firewall'].includes(kind)
         ? { observedAt: parseTimestamp(pick('observedutc') ?? null, null).timestamp ?? undefined }
         : {}),
       rawRef: { path: context.path, row: snapshots.length + 1 },
