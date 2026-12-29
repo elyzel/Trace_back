@@ -117,7 +117,7 @@ describe('cartão de importação', () => {
     expect(ImportWorkerStub.instances[1].postMessage).toHaveBeenCalledWith({ file, timeZone: 'America/Sao_Paulo' })
   })
 
-  it('só abre o seletor LogHarvest ao confirmar e mantém o modo na reanálise de um arquivo', () => {
+  it('no primeiro clique só abre o seletor LogHarvest ao confirmar e mantém o modo na reanálise', () => {
     render(<ImportCard />)
     const input = screen.getByLabelText('Selecionar arquivo de log')
     const openPicker = vi.spyOn(input, 'click')
@@ -167,6 +167,25 @@ describe('cartão de importação', () => {
     expect(document.activeElement).toBe(trigger)
     expect(openPicker).not.toHaveBeenCalled()
     expect(ImportWorkerStub.instances).toHaveLength(0)
+
+    fireEvent.click(trigger)
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(openPicker).toHaveBeenCalledOnce()
+  })
+
+  it('lembra que mostrou o guia LogHarvest ao voltar à página', () => {
+    const firstVisit = render(<ImportCard />)
+    fireEvent.click(screen.getByRole('button', { name: 'Importar do LogHarvest' }))
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Cancelar' }))
+    firstVisit.unmount()
+
+    render(<ImportCard />)
+    const input = screen.getByLabelText('Selecionar arquivo de log')
+    const openPicker = vi.spyOn(input, 'click')
+    fireEvent.click(screen.getByRole('button', { name: 'Importar do LogHarvest' }))
+    expect(openPicker).toHaveBeenCalledOnce()
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(input.getAttribute('accept')).toBe('.txt,.csv,.json,.zip')
   })
 
   it('encaminha um ZIP e vários arquivos da mesma seleção no modo LogHarvest', () => {

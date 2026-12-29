@@ -39,7 +39,7 @@ O array `reportSections` define os rótulos, ícones, hashes e vínculos entre a
 
 ## Fluxo de dados
 
-1. A interface recebe a seleção e envia ao Web Worker um `ImportRequest` com os arquivos, o modo de importação e o fuso escolhido, quando houver. **Importar do LogHarvest** abre um diálogo de orientação antes do seletor.
+1. A interface recebe a seleção e envia ao Web Worker um `ImportRequest` com os arquivos, o modo de importação e o fuso escolhido, quando houver. **Importar do LogHarvest** mostra o diálogo de orientação no primeiro clique e registra localmente que ele foi exibido.
 2. O worker valida a extensão e o tamanho. Para um ZIP, lê o diretório central a partir de fatias do arquivo e expande uma entrada por vez. O limite por entrada, o orçamento total descompactado, o tamanho do ZIP e a quantidade de entradas ficam em [rules/config.ts](../src/features/log-analysis/rules/config.ts).
 3. Os parsers interpretam os registros e a normalização produz `LogEvent` com horário original, UTC quando disponível, precisão, origem e posição lógica do registro. O [catálogo](../src/features/log-analysis/parsers/event-catalog.ts) combina ID com canal ou provedor para eventos Windows e aplica padrões de texto a fontes Linux. A classificação e as referências MITRE descrevem o evento. As regras de detecção usam os campos observados para produzir indícios.
 4. Para um pacote, o worker lê o manifesto e os diagnósticos estruturados. Ele agrega os eventos das entradas válidas, separa o inventário em `SnapshotItem` e gera `CollectionStatus` por fonte, arquivo e host quando disponíveis. Um arquivo com erro recebe sua própria linha de cobertura.

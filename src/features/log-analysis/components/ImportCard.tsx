@@ -34,6 +34,7 @@ interface Wizard {
 
 const acceptedFormats = logFormats.map((format) => '.' + format).join(',')
 const acceptedExtractorFormats = logHarvestFormats.map((format) => '.' + format).join(',')
+const logHarvestGuideKey = 'traceback:logharvest-guide-seen'
 
 function isFileDrag(event: { dataTransfer: DataTransfer | null }) {
   return event.dataTransfer?.types.includes('Files')
@@ -56,6 +57,10 @@ export function ImportCard() {
   const input = useRef<HTMLInputElement>(null)
   const logHarvestButton = useRef<HTMLButtonElement>(null)
   const [logHarvestOpen, setLogHarvestOpen] = useState(false)
+  const [logHarvestSeen, setLogHarvestSeen] = useState(() => {
+    try { return localStorage.getItem(logHarvestGuideKey) === '1' }
+    catch { return false }
+  })
   const pickerMode = useRef<ImportMode>('standard')
   const activeWorker = useRef<Worker | null>(null)
   const caseWorker = useRef<Worker | null>(null)
@@ -192,6 +197,18 @@ export function ImportCard() {
   function closeLogHarvest() {
     setLogHarvestOpen(false)
     logHarvestButton.current?.focus()
+  }
+
+  function openLogHarvest() {
+    if (logHarvestOpen) return
+    if (logHarvestSeen) {
+      openPicker('extractor')
+      return
+    }
+    setLogHarvestOpen(true)
+    setLogHarvestSeen(true)
+    try { localStorage.setItem(logHarvestGuideKey, '1') }
+    catch { /* The guide remains dismissed while this page is open. */ }
   }
 
   function cancelImport() {
@@ -363,8 +380,8 @@ export function ImportCard() {
                   <button id="standard-picker" type="button" className="import-button" onClick={() => openPicker('standard')}>
                     <Upload size={16} strokeWidth={2.2} aria-hidden="true" /> Importar Logs Padrão
                   </button>
-                  <button ref={logHarvestButton} type="button" className="secondary-button" aria-haspopup="dialog"
-                    onClick={() => setLogHarvestOpen(true)}>
+                  <button ref={logHarvestButton} type="button" className="secondary-button"
+                    aria-haspopup={!logHarvestSeen || logHarvestOpen ? 'dialog' : undefined} onClick={openLogHarvest}>
                     <Terminal size={16} aria-hidden="true" /> Importar do LogHarvest
                   </button>
                 </div>

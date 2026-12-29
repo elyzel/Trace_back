@@ -23,7 +23,7 @@ O Vitest verifica os fluxos de importação, parsers, regras, agregações e com
 
 Faça uma importação com [windows-suspeito.csv](../fixtures/analysis/windows-suspeito.csv) no preview e confira a linha do tempo, os filtros e a evidência detalhada. Use a [pasta de exemplos](../fixtures/) para reproduzir casos de importação sem incluir logs reais no repositório.
 
-Para validar o inventário, o pivô e a cobertura, selecione **Importar do LogHarvest**, clique em **Confirmar** e importe [fase5-caso-inventario.zip](../fixtures/analysis/fase5-caso-inventario.zip). Siga os passos nos [arquivos de exemplo do guia de uso](uso-e-analise.md#arquivos-de-exemplo). Em desktop e tablet, confira a navegação por teclado nas tabelas e nos filtros. Na aba Rede das ferramentas do navegador, a importação deve permanecer local, com requisições apenas para os recursos da aplicação.
+Para validar o inventário, o pivô e a cobertura, selecione **Importar do LogHarvest** e importe [fase5-caso-inventario.zip](../fixtures/analysis/fase5-caso-inventario.zip). Se o diálogo de orientação aparecer, clique em **Confirmar** para abrir o seletor. Siga os passos nos [arquivos de exemplo do guia de uso](uso-e-analise.md#arquivos-de-exemplo). Em desktop e tablet, confira a navegação por teclado nas tabelas e nos filtros. Na aba Rede das ferramentas do navegador, a importação deve permanecer local, com requisições apenas para os recursos da aplicação.
 
 O teste de importação em `src/features/log-analysis/workers/read-case.test.ts` cobre os inventários de proteção de endpoint, tráfego do firewall e mapeamentos SMB com dados sintéticos. Para verificar somente o leitor de pacotes, execute `pnpm exec vitest run src/features/log-analysis/workers/read-case.test.ts`.
 

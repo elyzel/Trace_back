@@ -4,7 +4,7 @@ Para aprender a interpretar o relatório com um caso fictício, siga o [guia pr�
 
 ## Importar arquivos
 
-Selecione **Importar Logs Padrão** para logs gerais. Arrastar arquivos para a área de importação também usa esse modo. Para exportações de eventos e pacotes forenses do LogHarvest, selecione **Importar do LogHarvest** e clique em **Confirmar** para abrir o seletor. O diálogo traz as instruções para Windows e Ubuntu e informa os formatos aceitos.
+Selecione **Importar Logs Padrão** para logs gerais. Arrastar arquivos para a área de importação também usa esse modo. Para exportações de eventos e pacotes forenses, selecione **Importar do LogHarvest**. No primeiro clique, o diálogo mostra as instruções para Windows e Ubuntu e os formatos aceitos. Clique em **Confirmar** para abrir o seletor. Nos cliques seguintes, o seletor abre diretamente.
 
 Selecione um ou vários arquivos no mesmo modo de importação. É possível selecionar vários ZIPs ou combinar ZIPs com arquivos avulsos aceitos no modo escolhido. A seleção inteira tem limite de 256 MiB, inclusive para a soma dos dados descompactados lidos para análise, e até 512 arquivos. Arquivos avulsos de log têm limite de 16 MiB. A análise ocorre no navegador e os erros de leitura ou validação indicam o arquivo correspondente.
 
