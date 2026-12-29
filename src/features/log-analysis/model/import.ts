@@ -7,6 +7,7 @@ export type LogFormat = (typeof logFormats)[number]
 
 export const extractorFormats = ['txt', 'csv', 'json'] as const
 export type ExtractorFormat = (typeof extractorFormats)[number]
+export const logHarvestFormats = [...extractorFormats, 'zip'] as const
 export type ImportMode = 'standard' | 'extractor'
 
 export interface ImportedFile {

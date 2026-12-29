@@ -4,7 +4,7 @@ Use este guia para entender o que o Traceback analisou, verificar a origem de um
 
 ## 1. Confira o que entrou na análise
 
-1. Na tela inicial, selecione **Importar Logs Padrão** para abrir um EVTX, CSV, JSON, TXT ou ZIP de caso. Para uma exportação no formato ExtractorLog, use **Importar Logs do ExtractorLog**.
+1. Na tela inicial, selecione **Importar Logs Padrão** para abrir um EVTX, CSV, JSON, TXT ou ZIP de caso. Para uma exportação de eventos ou pacote forense do LogHarvest, use **Importar do LogHarvest** e clique em **Confirmar**.
 2. Em **Visão geral → Resumo**, confira **Período analisado** e **Registros não interpretados no caso**. O primeiro mostra os limites dos horários reconhecidos no recorte. O segundo conta registros do caso que o leitor não conseguiu interpretar. Um EVTX com falhas de decodificação também pode gerar um relatório parcial.
 3. Abra **Cobertura** e confirme se o host, a fonte e o intervalo de interesse aparecem. Para investigar um incidente às 12h, procure as fontes daquele host que cobrem esse horário. A primeira e a última ocorrência delimitam a faixa observada. Pode haver lacunas entre elas.
 4. Se o arquivo tiver horários completos sem zona, indique o fuso de origem no assistente antes de abrir o relatório. **Fuso exibido** muda como as horas aparecem na tela. Para corrigir o fuso de origem depois, abra **Visão geral → Reconfigurar interpretação temporal**. Registros com horário UTC indisponível ficam fora do gráfico e podem ser consultados em **Ver dados da linha do tempo** com o período inteiro.

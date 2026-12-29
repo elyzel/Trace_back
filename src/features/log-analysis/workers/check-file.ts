@@ -19,8 +19,8 @@ const error = (message: string): LoadedLog => ({ type: 'error', message })
 export async function loadFile({ file, timeZone, mode = 'standard' }: ImportRequest,
   progress: (percent: number) => void, expandedLimit = importLimits.expandedBytes): Promise<LoadedLog> {
   const format = detectFormat(file.name)
-  if (mode === 'extractor' && (!format || format === 'evtx' || format === 'zip')) {
-    return error('Selecione um arquivo de eventos TXT, CSV ou JSON exportado pelo ExtractorLog.')
+  if (mode === 'extractor' && (!format || format === 'evtx')) {
+    return error('Selecione um arquivo de eventos TXT, CSV ou JSON ou um pacote ZIP de caso.')
   }
   if (!format) return error('Formato não aceito. Selecione um arquivo TXT, EVTX, CSV, JSON ou um pacote ZIP.')
   if (!file.size) return error('O arquivo está vazio. Selecione um log com conteúdo.')

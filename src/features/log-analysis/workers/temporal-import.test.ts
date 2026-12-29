@@ -43,6 +43,17 @@ const tz = (origin: string) => ({ ...defaultTimeConfiguration, origin })
 afterEach(() => vi.unstubAllGlobals())
 
 describe('barreira temporal no worker', () => {
+  it.each([false, true])('identifica o arquivo inválido na seleção (múltipla: %s)', async (multiple) => {
+    const worker = await createWorker()
+    const invalid = new File([], 'vazio.json')
+    worker.send(multiple ? {
+      file: file('security.csv', ['2026-12-03T22:40:00Z,Security,4624,host-demo,teste']),
+      additionalFiles: [invalid],
+      timeZone: null,
+    } : { file: invalid, timeZone: null })
+    expect((await worker.next('error')).message).toContain('vazio.json · O arquivo está vazio.')
+  })
+
   it('bloqueia consultas antes da confirmação e converte somente timestamps sem fuso', async () => {
     const worker = await createWorker()
     worker.send({ file: file('security.csv', [

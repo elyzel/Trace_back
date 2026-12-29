@@ -4,9 +4,9 @@ Para aprender a interpretar o relatório com um caso fictício, siga o [guia pr�
 
 ## Importar arquivos
 
-Selecione **Importar Logs Padrão** para logs gerais. Arrastar o arquivo para a área de importação também usa esse modo. Para arquivos exportados pelo Intelligent Log Extractor, selecione **Importar Logs do ExtractorLog**.
+Selecione **Importar Logs Padrão** para logs gerais. Arrastar arquivos para a área de importação também usa esse modo. Para exportações de eventos e pacotes forenses do LogHarvest, selecione **Importar do LogHarvest** e clique em **Confirmar** para abrir o seletor. O diálogo traz as instruções para Windows e Ubuntu e informa os formatos aceitos.
 
-O seletor aceita uma seleção múltipla no mesmo modo de importação. A seleção inteira tem limite de 256 MiB, inclusive para a soma dos dados descompactados lidos para análise, e até 512 arquivos. Arquivos avulsos de log têm limite de 16 MiB.
+Selecione um ou vários arquivos no mesmo modo de importação. É possível selecionar vários ZIPs ou combinar ZIPs com arquivos avulsos aceitos no modo escolhido. A seleção inteira tem limite de 256 MiB, inclusive para a soma dos dados descompactados lidos para análise, e até 512 arquivos. Arquivos avulsos de log têm limite de 16 MiB. A análise ocorre no navegador e os erros de leitura ou validação indicam o arquivo correspondente.
 
 ### Configurar o fuso dos logs
 
@@ -25,14 +25,14 @@ Ao reimportar os mesmos arquivos, na mesma ordem e no mesmo modo, o navegador po
 | JSON | Objeto, lista de registros ou objeto com uma lista em `events`, `records`, `logs` ou `items` |
 | TXT | Linhas com data e hora no início, syslog RFC 5424 ou RFC 3164, campos `chave=valor`, JSON por linha ou tabela tabulada com cabeçalho |
 | EVTX | Log binário do Windows no modo padrão |
-| ExtractorLog | Exportação TXT por blocos ou arquivos de eventos `events.csv` e `events.json` |
-| ZIP | Pacote de caso com manifesto, eventos e inventários no modo padrão |
+| Exportação de eventos do LogHarvest | TXT por blocos, CSV ou JSON com a estrutura de eventos do extrator |
+| ZIP | Pacote de caso com manifesto, eventos e inventários nos dois modos |
 
-O limite de análise é de 16 MiB por arquivo. Arquivos de texto devem usar UTF-8 ou UTF-16 com BOM. Em EVTX, o relatório apresenta os registros decodificados em JSON e indica falhas de leitura parcial quando há eventos recuperados.
+Arquivos de texto devem usar UTF-8 ou UTF-16 com BOM. Em EVTX, o relatório apresenta os registros decodificados em JSON e indica falhas de leitura parcial quando há eventos recuperados.
 
 ## Pacote de caso
 
-Use **Importar Logs Padrão** para abrir o ZIP. O pacote deve conter uma pasta `00_manifest/` na raiz do caso. A importação aceita uma pasta externa única quando o ZIP inclui a pasta do caso junto com o seu conteúdo. O ZIP pode ter até 256 MiB e 512 entradas. Para interpretar os dados, o Traceback lê até 256 MiB descompactados no total e 16 MiB por entrada.
+Use **Importar do LogHarvest** ou **Importar Logs Padrão** para abrir o ZIP. O pacote deve conter uma pasta `00_manifest/` na raiz do caso. A importação aceita uma pasta externa única quando o ZIP inclui a pasta do caso junto com o seu conteúdo. O ZIP pode ter até 256 MiB e 512 entradas. Para interpretar os dados, o Traceback lê até 256 MiB descompactados no total e 16 MiB por entrada.
 
 ### Pacotes forenses do LogHarvest
 
@@ -171,7 +171,7 @@ Na aba **Cobertura**, expanda **Insumos e contexto**. A regra aparece como **Nã
 
 - [windows-suspeito.csv](../fixtures/analysis/windows-suspeito.csv) permite explorar a linha do tempo, as regras e os filtros.
 - [servidor-suspeito.json](../fixtures/analysis/servidor-suspeito.json) usa horários locais fictícios. Para incluir esses horários na análise, selecione **Brasília, Brasil** (`America/Sao_Paulo`).
-- [extractor-system.txt](../fixtures/analysis/extractor-system.txt) exemplifica uma exportação TXT por blocos. Use o modo **ExtractorLog**.
+- [extractor-system.txt](../fixtures/analysis/extractor-system.txt) exemplifica uma exportação TXT por blocos. Use **Importar do LogHarvest**.
 - [fase1-windows.csv](../fixtures/analysis/fase1-windows.csv) inclui autenticação e sessão RDP, criação de tarefa, instalação de serviço e limpeza de log.
 - [fase1-ubuntu.txt](../fixtures/analysis/fase1-ubuntu.txt) inclui SSH, sudo, cron e um registro sem ano.
 - [fase1-caso-ficticio.zip](../fixtures/analysis/fase1-caso-ficticio.zip) reúne os exemplos acima, histórico Firefox, um processo de inventário e fontes vazias, ausentes, negadas e corrompidas. Importe o ZIP pelo modo padrão, confira os indícios e procure esses estados na **Cobertura do caso**.

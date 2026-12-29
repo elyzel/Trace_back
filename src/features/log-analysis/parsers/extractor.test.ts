@@ -42,12 +42,12 @@ describe('exportações do ExtractorLog', () => {
     })
   })
 
-  it('recusa arquivos padrão selecionados pelo botão ExtractorLog', async () => {
+  it('recusa arquivos padrão selecionados pelo botão LogHarvest', async () => {
     const file = new File(['[{"message":"log padrão"}]'], 'padrao.json')
     const publish = vi.fn()
 
     await checkFile({ file, timeZone: null, mode: 'extractor' }, publish)
 
-    expect(publish).toHaveBeenLastCalledWith({ type: 'error', message: expect.stringContaining('estrutura do ExtractorLog') })
+    expect(publish).toHaveBeenLastCalledWith({ type: 'error', message: expect.stringContaining('estrutura esperada pelo modo LogHarvest') })
   })
 })

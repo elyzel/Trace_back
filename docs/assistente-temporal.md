@@ -33,4 +33,4 @@ As escolhas de transição são aplicadas por categoria ao conjunto importado. O
 
 - `pnpm test` cobre o bloqueio antes da confirmação, escolhas obrigatórias, preservação ao voltar, cancelamento, prévias, persistência, DST, reconfiguração e mudança somente de exibição. As suítes anteriores continuam verificando importação, parsers, regras, navegação e investigação.
 - `pnpm build` valida os tipos e gera a distribuição estática.
-- O preview no Chromium foi exercitado em 1280, 900 e 390 px com formatos CSV e ExtractorLog, seleção múltipla, conversão que muda de dia, transições ambíguas ou inexistentes e restauração das escolhas. As requisições ficaram restritas aos recursos locais do site.
+- O preview no Chromium foi exercitado em 1280, 900 e 390 px com CSV padrão e exportações no modo LogHarvest, seleção múltipla, conversão que muda de dia, transições ambíguas ou inexistentes e restauração das escolhas. As requisições ficaram restritas aos recursos locais do site.

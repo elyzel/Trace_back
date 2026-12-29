@@ -5,7 +5,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { summarizeEvents } from '../analysis/analyze'
 import { correlateDomainCredentialReuse } from '../analysis/domain-credential-reuse'
 import { createInvestigation } from '../analysis/investigate'
-import type { ImportUpdate } from '../model/import'
+import type { ImportMode, ImportUpdate } from '../model/import'
 import { emptyFilters } from '../model/investigation'
 import { readZipDirectory, readZipEntry } from '../parsers/case-zip'
 import { importLimits } from '../rules/config'
@@ -18,9 +18,9 @@ function loadFixture() {
   return new Uint8Array(readFileSync(fixturePath))
 }
 
-async function importCase(file: File) {
+async function importCase(file: File, mode?: ImportMode) {
   const updates: ImportUpdate[] = []
-  await checkFile({ file, timeZone: null }, (update) => updates.push(update))
+  await checkFile({ file, timeZone: null, mode }, (update) => updates.push(update))
   return { updates, result: updates.at(-1) }
 }
 
@@ -655,6 +655,21 @@ describe('ZIP forense do LogsHarvest', () => {
     expect(batch.events.filter(({ rawRef }) => rawRef?.path === '02_events/events.csv')).toHaveLength(4)
     expect(collection.integrity).toEqual({ verifiedFiles: 0, uncheckedCases: 1, uncheckedArtifacts: 0 })
     expect(collection.sources).toContainEqual(expect.objectContaining({ path: '02_events/events.json', status: 'error' }))
+  })
+
+  it('verifica o SHA-256 ao importar um pacote forense no modo LogHarvest', async () => {
+    const files = harvestFiles()
+    addSums(files)
+    const { result } = await importCase(storedZip(files), 'extractor')
+    expect(result).toMatchObject({
+      type: 'ready', file: { format: 'zip', mode: 'extractor' },
+      report: { eventCount: 5, collection: { integrity: { verifiedFiles: files.size - 1 } } },
+    })
+
+    files.set(rawPath, 'alteração com CRC de ZIP válido')
+    expect((await importCase(storedZip(files), 'extractor')).result).toMatchObject({
+      type: 'error', message: expect.stringContaining('SHA-256 divergente'),
+    })
   })
 
   it('mostra os artefatos complementares sem hash e os exclui da análise', async () => {

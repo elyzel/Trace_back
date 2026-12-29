@@ -69,6 +69,6 @@ export function parseExtractor(text: string, format: ExtractorFormat, visit: Rec
   })
 
   if (!recognized) {
-    throw new LogImportError('O arquivo não tem a estrutura do ExtractorLog. Selecione um TXT exportado ou um arquivo de eventos CSV ou JSON do extrator.')
+    throw new LogImportError('O arquivo não tem a estrutura esperada pelo modo LogHarvest. Selecione um TXT por blocos ou um arquivo de eventos CSV ou JSON do extrator.')
   }
 }

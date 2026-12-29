@@ -98,7 +98,7 @@ async function importLogs(request: ImportRequest) {
         (percent) => worker.postMessage({ type: 'progress', percent: Math.floor((index * 90 + Math.min(percent, 90)) / files.length) }),
         importLimits.expandedBytes - expanded)
       if (result.type !== 'loaded') {
-        worker.postMessage(files.length === 1 ? result : {
+        worker.postMessage({
           type: 'error', message: original.name + ' · ' + result.message,
         })
         return

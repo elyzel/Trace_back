@@ -1,11 +1,12 @@
-import { AlertCircle, FileUp, Terminal, Upload } from 'lucide-react'
+import { AlertCircle, FileUp, Link2, ShieldCheck, Target, Terminal, Upload } from 'lucide-react'
 import { useEffect, useRef, useState, type DragEvent } from 'react'
-import { extractorFormats, logFormats, type ImportedFile, type ImportMode, type ImportRequest, type ImportUpdate, type TimeCommand } from '../model/import'
+import { logFormats, logHarvestFormats, type ImportedFile, type ImportMode, type ImportRequest, type ImportUpdate, type TimeCommand } from '../model/import'
 import type { AnalysisReport } from '../model/log'
 import type { InvestigationInfo } from '../model/investigation'
 import { defaultTimeConfiguration, sameTimeInterpretation, type TimeConfiguration, type TimeDisplay, type TimePreview, type TimeProfile } from '../model/temporal'
 import { AnalysisResults } from './AnalysisResults'
 import { InvestigationWorkspace, type NarrativePin } from './InvestigationWorkspace'
+import { LogHarvestImportDialog } from './LogHarvestImportDialog'
 import { recordTime, restoreTime, type ReportTime } from './temporal-storage'
 import { TimezoneConfigurationWizard } from './TimezoneConfigurationWizard'
 import workerUrl from '../workers/import.worker?worker&url'
@@ -32,7 +33,7 @@ interface Wizard {
 }
 
 const acceptedFormats = logFormats.map((format) => '.' + format).join(',')
-const acceptedExtractorFormats = extractorFormats.map((format) => '.' + format).join(',')
+const acceptedExtractorFormats = logHarvestFormats.map((format) => '.' + format).join(',')
 
 function isFileDrag(event: { dataTransfer: DataTransfer | null }) {
   return event.dataTransfer?.types.includes('Files')
@@ -53,6 +54,8 @@ export function ImportCard() {
   const [isDragging, setIsDragging] = useState(false)
   const dragDepth = useRef(0)
   const input = useRef<HTMLInputElement>(null)
+  const logHarvestButton = useRef<HTMLButtonElement>(null)
+  const [logHarvestOpen, setLogHarvestOpen] = useState(false)
   const pickerMode = useRef<ImportMode>('standard')
   const activeWorker = useRef<Worker | null>(null)
   const caseWorker = useRef<Worker | null>(null)
@@ -186,6 +189,11 @@ export function ImportCard() {
     picker.click()
   }
 
+  function closeLogHarvest() {
+    setLogHarvestOpen(false)
+    logHarvestButton.current?.focus()
+  }
+
   function cancelImport() {
     activeWorker.current?.terminate()
     activeWorker.current = null
@@ -281,13 +289,31 @@ export function ImportCard() {
           : <AnalysisResults {...reportProps} />}
       </div>}
       {state.status !== 'ready' && (
-        <div className="mx-auto w-full max-w-[37.5rem]">
-          <div className="mb-7 text-center sm:mb-9">
-            <h1 className="text-[2.35rem] leading-none font-semibold tracking-[-0.055em] text-white sm:text-6xl">
-              Análise de <span className="headline-accent">logs</span>
-            </h1>
-            <p className="mt-4 text-sm text-slate-300 sm:text-base">Importe arquivos de log para começar.</p>
-          </div>
+        <div className="mx-auto w-full max-w-[47.5rem]">
+          <h1 className="text-center text-[2.35rem] leading-none font-semibold tracking-[-0.055em] text-white sm:text-6xl">
+            Análise de <span className="headline-accent">logs</span>
+          </h1>
+          <p className={`mt-4 text-center text-sm text-slate-300 sm:text-base${checking ? ' mb-7 sm:mb-9' : ''}`}>
+            Importe arquivos de log para começar.
+          </p>
+          {!checking && (
+            <ul className="import-trust">
+              <li>
+                <ShieldCheck size={14} aria-hidden="true" />
+                <span><strong>Privado:</strong> nada é enviado</span>
+              </li>
+              <li>
+                <Link2 size={14} aria-hidden="true" />
+                <span><strong>Referência:</strong>{' '}
+                  <a className="import-link" href="https://attack.mitre.org/" target="_blank" rel="noopener noreferrer">MITRE ATT&amp;CK</a>
+                </span>
+              </li>
+              <li>
+                <Target size={14} aria-hidden="true" />
+                <span><strong>Achados:</strong> indicadores suspeitos nos logs</span>
+              </li>
+            </ul>
+          )}
 
           <section className="import-card rounded-[1.65rem] p-3 sm:p-4" aria-label="Importação de logs">
 
@@ -333,25 +359,21 @@ export function ImportCard() {
               {checking ? (
                 <button type="button" className="secondary-button mt-5" onClick={cancelImport}>Cancelar</button>
               ) : (
-                <>
-                  <div className="mt-5 flex flex-wrap justify-center gap-2.5">
-                    <button id="standard-picker" type="button" className="import-button" onClick={() => openPicker('standard')}>
-                      <Upload size={16} strokeWidth={2.2} aria-hidden="true" /> Importar Logs Padrão
-                    </button>
-                    <button type="button" className="secondary-button" onClick={() => openPicker('extractor')}>
-                      <Terminal size={16} aria-hidden="true" /> Importar Logs do ExtractorLog
-                    </button>
-                  </div>
-                  <p className="mt-3 max-w-md text-center text-sm text-slate-300">
-                    O Traceback lê e analisa apenas os arquivos que você escolhe. Ele não coleta dados do seu dispositivo nem envia os arquivos a servidores.
-                  </p>
-                </>
+                <div className="mt-5 flex flex-wrap justify-center gap-2.5">
+                  <button id="standard-picker" type="button" className="import-button" onClick={() => openPicker('standard')}>
+                    <Upload size={16} strokeWidth={2.2} aria-hidden="true" /> Importar Logs Padrão
+                  </button>
+                  <button ref={logHarvestButton} type="button" className="secondary-button" aria-haspopup="dialog"
+                    onClick={() => setLogHarvestOpen(true)}>
+                    <Terminal size={16} aria-hidden="true" /> Importar do LogHarvest
+                  </button>
+                </div>
               )}
 
               {state.status === 'error' && (
-                <p role="alert" className="mt-4 flex items-center gap-2 text-sm text-rose-300">
+                <p role="alert" className="mt-4 flex min-w-0 max-w-full items-center gap-2 text-sm text-rose-300">
                   <AlertCircle size={17} className="shrink-0" aria-hidden="true" />
-                  {state.message}
+                  <span className="wrap-anywhere">{state.message}</span>
                 </p>
               )}
               {state.status === 'idle' && state.notice && (
@@ -369,6 +391,7 @@ export function ImportCard() {
 
         </div>
       )}
+      {logHarvestOpen && <LogHarvestImportDialog onClose={closeLogHarvest} onConfirm={() => openPicker('extractor')} />}
       {wizard && <TimezoneConfigurationWizard profile={wizard.profile} initial={wizard.initial} previous={wizard.previous}
         onPreview={previewTime} onApply={applyTime} onCancel={cancelWizard} error={wizardError} processing={processing} />}
     </>

@@ -117,13 +117,22 @@ describe('cartão de importação', () => {
     expect(ImportWorkerStub.instances[1].postMessage).toHaveBeenCalledWith({ file, timeZone: 'America/Sao_Paulo' })
   })
 
-  it('usa o modo ExtractorLog no seletor e na reanálise', () => {
+  it('só abre o seletor LogHarvest ao confirmar e mantém o modo na reanálise de um arquivo', () => {
     render(<ImportCard />)
     const input = screen.getByLabelText('Selecionar arquivo de log')
+    const openPicker = vi.spyOn(input, 'click')
     const file = new File(['registro'], 'system.txt')
+    const trigger = screen.getByRole('button', { name: 'Importar do LogHarvest' })
 
-    fireEvent.click(screen.getByRole('button', { name: 'Importar Logs do ExtractorLog' }))
-    expect(input.getAttribute('accept')).toBe('.txt,.csv,.json')
+    fireEvent.click(trigger)
+    const dialog = screen.getByRole('dialog', { name: 'Importar do LogHarvest' })
+    expect(openPicker).not.toHaveBeenCalled()
+    expect(ImportWorkerStub.instances).toHaveLength(0)
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Confirmar' }))
+    expect(openPicker).toHaveBeenCalledOnce()
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(document.activeElement).toBe(trigger)
+    expect(input.getAttribute('accept')).toBe('.txt,.csv,.json,.zip')
     fireEvent.change(input, { target: { files: [file] } })
     const [worker] = ImportWorkerStub.instances
     expect(worker.postMessage).toHaveBeenCalledWith({ file, timeZone: null, mode: 'extractor' })
@@ -135,6 +144,44 @@ describe('cartão de importação', () => {
     fireEvent.change(screen.getByLabelText('Fuso dos horários sem indicação de zona'), { target: { value: 'UTC' } })
     fireEvent.click(screen.getByRole('button', { name: 'Reanalisar horários' }))
     expect(ImportWorkerStub.instances[1].postMessage).toHaveBeenCalledWith({ file, timeZone: 'UTC', mode: 'extractor' })
+  })
+
+  it.each(['Cancelar', 'Escape'])('fecha com %s sem abrir o seletor e restaura o foco', (action) => {
+    render(<ImportCard />)
+    const openPicker = vi.spyOn(screen.getByLabelText('Selecionar arquivo de log'), 'click')
+    const trigger = screen.getByRole('button', { name: 'Importar do LogHarvest' })
+    fireEvent.click(trigger)
+    const dialog = screen.getByRole('dialog')
+    const controls = within(dialog)
+    const title = controls.getByRole('heading', { name: 'Importar do LogHarvest' })
+    const confirm = controls.getByRole('button', { name: 'Confirmar' })
+    expect(document.activeElement).toBe(title)
+    fireEvent.keyDown(title, { key: 'Tab', shiftKey: true })
+    expect(document.activeElement).toBe(confirm)
+    fireEvent.keyDown(confirm, { key: 'Tab' })
+    expect(document.activeElement).toBe(controls.getByRole('link', { name: 'Repositório no GitHub' }))
+
+    if (action === 'Escape') fireEvent.keyDown(document.activeElement!, { key: 'Escape' })
+    else fireEvent.click(controls.getByRole('button', { name: action }))
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(document.activeElement).toBe(trigger)
+    expect(openPicker).not.toHaveBeenCalled()
+    expect(ImportWorkerStub.instances).toHaveLength(0)
+  })
+
+  it('encaminha um ZIP e vários arquivos da mesma seleção no modo LogHarvest', () => {
+    render(<ImportCard />)
+    const input = screen.getByLabelText('Selecionar arquivo de log') as HTMLInputElement
+    const files = [new File(['pacote'], 'caso.zip'), new File(['evento'], 'events.csv'), new File(['pacote'], 'outro.zip')]
+    expect(input.multiple).toBe(true)
+
+    fireEvent.click(screen.getByRole('button', { name: 'Importar do LogHarvest' }))
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Confirmar' }))
+    fireEvent.change(input, { target: { files } })
+
+    expect(ImportWorkerStub.instances[0].postMessage).toHaveBeenCalledWith({
+      file: files[0], additionalFiles: files.slice(1), timeZone: null, mode: 'extractor',
+    })
   })
 
   const profile: TimeProfile = { key: 'case-test', files: 1, total: 1, local: 1, absolute: 0, explicit: 0,

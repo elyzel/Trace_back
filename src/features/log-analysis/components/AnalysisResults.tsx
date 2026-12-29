@@ -35,7 +35,7 @@ export function ReportHeader({ file, onImportAnother, showFile = true }: Pick<Re
             <FileText size={16} className="shrink-0 text-teal-300" aria-hidden="true" />
             <span dir="auto" className="break-all">{file.name}</span>
           </p>}
-          {file.mode === 'extractor' && <p className="mt-1 text-xs text-teal-200">Exportação do ExtractorLog</p>}
+          {file.mode === 'extractor' && <p className="mt-1 text-xs text-teal-200">Importação no modo LogHarvest</p>}
         </div>
         <button type="button" className="secondary-button" onClick={onImportAnother}>
           <Upload size={16} aria-hidden="true" /> Importar outro arquivo
