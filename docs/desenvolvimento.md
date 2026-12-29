@@ -23,6 +23,10 @@ O Vitest verifica os fluxos de importação, parsers, regras, agregações e com
 
 Faça uma importação com [windows-suspeito.csv](../fixtures/analysis/windows-suspeito.csv) no preview e confira a linha do tempo, os filtros e a evidência detalhada. Use a [pasta de exemplos](../fixtures/) para reproduzir casos de importação sem incluir logs reais no repositório.
 
+Para verificar a tela inicial, abra o preview em 1920 px e 390 px. Confira a ordem do título, subtítulo, avisos e cartão. Os avisos formam uma linha a partir de 720 px e podem ocupar mais de uma linha abaixo dessa largura.
+
+Para testar o primeiro clique de **Importar do LogHarvest**, use um perfil novo ou remova a chave `traceback:logharvest-guide-seen` do armazenamento local do site e recarregue a página. Confira que **Cancelar** e **Esc** fecham o diálogo sem abrir o seletor. O segundo clique e os cliques após recarregar a página devem abrir o seletor diretamente. Repita o teste com a chave removida para conferir a abertura do seletor via **Confirmar**.
+
 Para validar o inventário, o pivô e a cobertura, selecione **Importar do LogHarvest** e importe [fase5-caso-inventario.zip](../fixtures/analysis/fase5-caso-inventario.zip). Se o diálogo de orientação aparecer, clique em **Confirmar** para abrir o seletor. Siga os passos nos [arquivos de exemplo do guia de uso](uso-e-analise.md#arquivos-de-exemplo). Em desktop e tablet, confira a navegação por teclado nas tabelas e nos filtros. Na aba Rede das ferramentas do navegador, a importação deve permanecer local, com requisições apenas para os recursos da aplicação.
 
 O teste de importação em `src/features/log-analysis/workers/read-case.test.ts` cobre os inventários de proteção de endpoint, tráfego do firewall e mapeamentos SMB com dados sintéticos. Para verificar somente o leitor de pacotes, execute `pnpm exec vitest run src/features/log-analysis/workers/read-case.test.ts`.

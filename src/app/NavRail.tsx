@@ -65,7 +65,7 @@ export function NavRail({ active, findings, onImport, onExportNote, exportNoteRe
   return (
     <nav className="report-rail" aria-label="Seções do relatório">
       <a className="report-rail__logo" href={'#' + overview.id} aria-label="Traceback · Visão geral">
-        <span><Activity size={20} strokeWidth={1.8} aria-hidden="true" /></span>
+        <img src="/traceback-icon.webp" alt="" className="size-9 rounded-full object-cover" aria-hidden="true" />
       </a>
       <div className="report-rail__tabs" role="tablist" aria-label="Abas do relatório" aria-orientation={horizontal ? 'horizontal' : 'vertical'}
         onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget)) setFocused(null) }}>

@@ -4,9 +4,22 @@ Para aprender a interpretar o relatório com um caso fictício, siga o [guia pr�
 
 ## Importar arquivos
 
-Selecione **Importar Logs Padrão** para logs gerais. Arrastar arquivos para a área de importação também usa esse modo. Para exportações de eventos e pacotes forenses, selecione **Importar do LogHarvest**. No primeiro clique, o diálogo mostra as instruções para Windows e Ubuntu e os formatos aceitos. Clique em **Confirmar** para abrir o seletor. Nos cliques seguintes, o seletor abre diretamente.
+Na tela inicial, os avisos **Privado**, **Referência** e **Achados** aparecem entre o subtítulo e o cartão de importação. Os arquivos são analisados no navegador. O link **MITRE ATT&CK** abre a referência externa em uma nova aba.
 
-Selecione um ou vários arquivos no mesmo modo de importação. É possível selecionar vários ZIPs ou combinar ZIPs com arquivos avulsos aceitos no modo escolhido. A seleção inteira tem limite de 256 MiB, inclusive para a soma dos dados descompactados lidos para análise, e até 512 arquivos. Arquivos avulsos de log têm limite de 16 MiB. A análise ocorre no navegador e os erros de leitura ou validação indicam o arquivo correspondente.
+Selecione **Importar Logs Padrão** para logs gerais. Arrastar arquivos para a área de importação também usa esse modo. Use **Importar do LogHarvest** para as exportações de eventos e os pacotes forenses do coletor.
+
+Selecione um ou vários arquivos no mesmo modo de importação. É possível selecionar vários ZIPs ou combinar ZIPs com arquivos avulsos aceitos no modo escolhido. A seleção inteira tem limite de 256 MiB, inclusive para a soma dos dados descompactados lidos para análise, e até 512 arquivos. Arquivos avulsos de log têm limite de 16 MiB. Erros de leitura ou validação indicam o arquivo correspondente.
+
+### Importar do LogHarvest
+
+O LogHarvest exporta eventos locais do Windows e reúne evidências forenses no Windows e no Ubuntu. [Repositório do LogHarvest](https://github.com/elyzel/LogHarvest)
+
+- **Windows.** Abra `Iniciar.bat` e escolha **Extração Rápida**, **Extração Específica** ou **Análise Forense**. A Extração Rápida exporta metadados da última hora em CSV.
+- **Ubuntu.** Com PowerShell 7, execute `pwsh -NoProfile -File ./LogHarvest.ps1`.
+
+No primeiro clique em **Importar do LogHarvest**, o Traceback mostra um diálogo com as instruções e os limites. Selecione **Confirmar** para abrir o seletor de arquivos. **Cancelar** ou **Esc** fecha o diálogo sem abrir o seletor. A partir do segundo clique, o seletor abre diretamente, mesmo que você tenha cancelado o diálogo. O navegador guarda essa preferência após recarregar a página enquanto os dados do site forem mantidos.
+
+O botão aceita exportações de eventos em TXT por blocos, CSV ou JSON com a estrutura do coletor e [pacotes forenses ZIP](#pacote-de-caso).
 
 ### Configurar o fuso dos logs
 
@@ -18,6 +31,8 @@ Selecione um ou vários arquivos no mesmo modo de importação. É possível sel
 Horários com `Z` ou offset explícito, como `-03:00`, e valores de época reconhecidos já identificam um instante e seguem direto para a análise. Dados inválidos e datas incompletas, incluindo syslog sem ano, continuam disponíveis como registros sem instante UTC. Abra o botão do fuso na barra de filtros para conferir a configuração temporal e alterar o **Fuso de exibição**. Quando houver horários completos sem fuso, **Reconfigurar interpretação temporal** reabre o assistente. Uma mudança de origem confirmada recalcula os horários originais e limpa o intervalo e a sequência ativos. Uma mudança só de exibição atua no relatório atual.
 
 Ao reimportar os mesmos arquivos, na mesma ordem e no mesmo modo, o navegador pode preencher as escolhas anteriores. O armazenamento local guarda a configuração e o histórico vinculados ao identificador dos arquivos. Os arquivos e o relatório permanecem na sessão. [Detalhes da implementação temporal](assistente-temporal.md)
+
+### Formatos aceitos
 
 | Formato | Conteúdo aceito |
 | --- | --- |
